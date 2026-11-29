@@ -16,6 +16,10 @@ const SETTINGS_KEY = 'mescartes_settings_v2';
 
 export const DEFAULT_SETTINGS: AppSettings = {
   theme: 'auto',
+  accentColor: 'slate',
+  userName: '',
+  cardLayout: 'cards',
+  showCategoryBar: true,
   largeText: false,
   highContrast: false,
   defaultCheckoutOrientation: 'landscape',

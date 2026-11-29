@@ -67,6 +67,10 @@
                 android:name="android.appwidget.provider"
                 android:resource="@xml/mes_cartes_barcode_widget_info" />
         </receiver>
+    
+        <receiver
+            android:name=".InstallResultReceiver"
+            android:exported="false" />
     </application>
 
     <!-- Permissions -->

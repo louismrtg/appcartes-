@@ -1,12 +1,14 @@
 import { Capacitor, registerPlugin } from '@capacitor/core';
 import type { PluginListenerHandle } from '@capacitor/core';
-import { APP_VERSION, GITHUB_REPO } from '../types';
+import { APP_VERSION, GITHUB_REPO, NATIVE_SHELL_VERSION } from '../types';
 
 export interface AvailableUpdate {
   version: string;
   tagName: string;
   notes: string;
-  apkUrl: string;
+  updateType: 'ota' | 'apk';
+  otaBundleUrl?: string;
+  apkUrl?: string;
   releaseUrl: string;
 }
 
@@ -18,6 +20,7 @@ export type UpdateCheckResult =
 
 interface ApkUpdaterPluginInterface {
   downloadAndInstall(options: { url: string }): Promise<{ started: boolean }>;
+  downloadAndApplyOta(options: { url: string; version: string }): Promise<{ applied: boolean }>;
   addListener(
     eventName: 'downloadProgress',
     listenerFunc: (data: { percent: number }) => void
@@ -49,6 +52,18 @@ export function compareVersions(remote: string, current: string): number {
   return 0;
 }
 
+function parseNativeVersionFromBody(body: string): number {
+  const match = body.match(/native-version:(\d+)/i);
+  if (!match) return NATIVE_SHELL_VERSION;
+  return Number.parseInt(match[1], 10) || NATIVE_SHELL_VERSION;
+}
+
+function cleanReleaseNotes(body: string): string {
+  return body
+    .replace(/<!--[\s\S]*?-->/g, '')
+    .trim();
+}
+
 class UpdateServiceImpl {
   async checkForUpdate(): Promise<UpdateCheckResult> {
     const fallbackReleaseUrl = `https://github.com/${GITHUB_REPO}/releases`;
@@ -58,7 +73,7 @@ class UpdateServiceImpl {
     }
 
     const controller = new AbortController();
-    const timeoutId = window.setTimeout(() => controller.abort(), 4000);
+    const timeoutId = window.setTimeout(() => controller.abort(), 4500);
 
     try {
       const response = await fetch(
@@ -84,16 +99,35 @@ class UpdateServiceImpl {
       const rawTag = (data.tag_name || '').trim();
       const remoteVersion = rawTag.replace(/^v/i, '');
       const releaseUrl = data.html_url || fallbackReleaseUrl;
-      const apkAsset = data.assets?.find((a) => a.name.toLowerCase().endsWith('.apk'));
+      const rawBody = data.body || '';
+      const requiredNativeVersion = parseNativeVersionFromBody(rawBody);
 
-      if (remoteVersion && compareVersions(remoteVersion, APP_VERSION) > 0 && apkAsset?.browser_download_url) {
+      const otaAsset = data.assets?.find(
+        (a) => a.name.toLowerCase() === 'web-bundle.zip'
+      );
+      const apkAsset = data.assets?.find((a) =>
+        a.name.toLowerCase().endsWith('.apk')
+      );
+
+      const canUseOta =
+        Capacitor.isNativePlatform() &&
+        Boolean(otaAsset?.browser_download_url) &&
+        requiredNativeVersion <= NATIVE_SHELL_VERSION;
+
+      if (
+        remoteVersion &&
+        compareVersions(remoteVersion, APP_VERSION) > 0 &&
+        (canUseOta || Boolean(apkAsset?.browser_download_url))
+      ) {
         return {
           status: 'available',
           update: {
             version: remoteVersion,
             tagName: rawTag,
-            notes: (data.body || '').trim(),
-            apkUrl: apkAsset.browser_download_url,
+            notes: cleanReleaseNotes(rawBody),
+            updateType: canUseOta ? 'ota' : 'apk',
+            otaBundleUrl: otaAsset?.browser_download_url,
+            apkUrl: apkAsset?.browser_download_url,
             releaseUrl,
           },
         };
@@ -124,19 +158,46 @@ class UpdateServiceImpl {
   }
 
   async installUpdate(
-    apkUrl: string,
+    update: AvailableUpdate,
     onProgress?: (percent: number) => void
-  ): Promise<'native-installer' | 'browser'> {
+  ): Promise<'ota-applied' | 'native-installer' | 'permission-required' | 'browser'> {
     if (Capacitor.isNativePlatform()) {
       let handle: PluginListenerHandle | null = null;
       try {
         handle = await ApkUpdater.addListener('downloadProgress', ({ percent }) => {
           onProgress?.(percent);
         });
-        await ApkUpdater.downloadAndInstall({ url: apkUrl });
-        return 'native-installer';
-      } catch {
-        // Fallback navigateur si le téléchargement natif échoue
+
+        // 1) Mise à jour OTA instantanée (sans installateur Android ni Play Protect)
+        if (update.updateType === 'ota' && update.otaBundleUrl) {
+          await ApkUpdater.downloadAndApplyOta({
+            url: update.otaBundleUrl,
+            version: update.version,
+          });
+          return 'ota-applied';
+        }
+
+        // 2) Fallback APK via PackageInstaller
+        if (update.apkUrl) {
+          await ApkUpdater.downloadAndInstall({ url: update.apkUrl });
+          return 'native-installer';
+        }
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : String(err);
+        if (msg.includes('PERMISSION_REQUIRED')) {
+          return 'permission-required';
+        }
+        if (update.apkUrl) {
+          try {
+            await ApkUpdater.downloadAndInstall({ url: update.apkUrl });
+            return 'native-installer';
+          } catch (apkErr) {
+            const apkMsg = apkErr instanceof Error ? apkErr.message : String(apkErr);
+            if (apkMsg.includes('PERMISSION_REQUIRED')) {
+              return 'permission-required';
+            }
+          }
+        }
       } finally {
         if (handle) {
           handle.remove().catch(() => {});
@@ -144,7 +205,8 @@ class UpdateServiceImpl {
       }
     }
 
-    window.open(apkUrl, '_blank', 'noopener,noreferrer');
+    const fallbackUrl = update.apkUrl || update.releaseUrl;
+    window.open(fallbackUrl, '_blank', 'noopener,noreferrer');
     return 'browser';
   }
 }

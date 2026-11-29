@@ -8,15 +8,20 @@ import {
   Clock,
   CreditCard,
   FolderPlus,
+  LayoutGrid,
+  List,
   Menu,
   Plus,
+  Rows3,
   Search,
+  Star,
   Trash2,
   X,
 } from 'lucide-react';
 import {
   AppSettings,
   CardFolder,
+  CardLayoutMode,
   DrawerFilter,
   LoyaltyCard,
   SortMode,
@@ -26,8 +31,10 @@ import { DEFAULT_SETTINGS, StorageService } from './services/StorageService';
 import { WidgetService } from './services/WidgetService';
 import { HapticService } from './services/HapticService';
 import { BiometricService } from './services/BiometricService';
+import { BrightnessService } from './services/BrightnessService';
 import { OrientationService } from './services/OrientationService';
 import { AvailableUpdate, UpdateService } from './services/UpdateService';
+import { getAccent } from './utils/accentTheme';
 import { LoyaltyCardItem } from './components/LoyaltyCardItem';
 import { BrandLogo } from './components/BrandLogo';
 
@@ -61,31 +68,13 @@ const SORT_LABELS: Record<SortMode, string> = {
 };
 
 const SORT_ORDER: SortMode[] = ['default', 'recent', 'most_used', 'alpha'];
+const LAYOUT_ORDER: CardLayoutMode[] = ['cards', 'grid', 'compact'];
 
-function getTimeGreeting(): { title: string; subtitle: string } {
+function getTimeGreeting(userName?: string): string {
   const hour = new Date().getHours();
-  if (hour >= 5 && hour < 12) {
-    return {
-      title: 'Bonjour',
-      subtitle: 'Bonne journée, vos cartes sont prêtes',
-    };
-  }
-  if (hour >= 12 && hour < 18) {
-    return {
-      title: 'Bon après-midi',
-      subtitle: 'Vos cartes à portée de main',
-    };
-  }
-  if (hour >= 18 && hour < 22) {
-    return {
-      title: 'Bonsoir',
-      subtitle: 'Vos cartes prêtes pour vos courses',
-    };
-  }
-  return {
-    title: 'Bonsoir',
-    subtitle: 'Votre portefeuille personnel',
-  };
+  const base = hour >= 5 && hour < 18 ? 'Bonjour' : 'Bonsoir';
+  const cleanName = userName?.trim();
+  return cleanName ? `${base} ${cleanName}` : base;
 }
 
 export function App() {
@@ -113,10 +102,14 @@ export function App() {
   const [pendingPrivateFolderId, setPendingPrivateFolderId] = useState<string | null>(null);
   const [availableUpdate, setAvailableUpdate] = useState<AvailableUpdate | null>(null);
 
-  const edgeSwipeStartX = useRef<number | null>(null);
+  const swipeStartRef = useRef<{ x: number; y: number } | null>(null);
   const backgroundTimestampRef = useRef<number | null>(null);
+  const addModalBackRef = useRef<(() => boolean) | null>(null);
+  const checkoutBackRef = useRef<(() => boolean) | null>(null);
 
   const selectionMode = selectedCardIds.length > 0;
+  const accent = useMemo(() => getAccent(settings.accentColor), [settings.accentColor]);
+  const layoutMode: CardLayoutMode = settings.cardLayout || 'cards';
 
   const reloadDatabase = useCallback(async () => {
     const data = await StorageService.initialize();
@@ -213,17 +206,93 @@ export function App() {
     };
   }, [settings, canLockDevice]);
 
-  // Touche Retour Android : quitte le mode sélection s'il est actif
-  useEffect(() => {
-    if (!selectionMode || !Capacitor.isNativePlatform()) return;
-    const handle = CapacitorApp.addListener('backButton', () => {
+  // Gestion unifiée du bouton Retour Android (et Échap sur desktop) sur toute l'application
+  const handleBackActionRef = useRef<() => void>(() => {});
+  handleBackActionRef.current = () => {
+    if (appLocked) {
+      if (Capacitor.isNativePlatform()) {
+        CapacitorApp.minimizeApp().catch(() => {});
+      }
+      return;
+    }
+    if (pendingPrivateFolderId) {
+      setPendingPrivateFolderId(null);
+      return;
+    }
+    if (checkoutCard) {
+      if (checkoutBackRef.current && checkoutBackRef.current()) {
+        return;
+      }
+      BrightnessService.restore();
+      OrientationService.restorePortrait(settings.lockAppLandscape);
+      setCheckoutCard(null);
+      return;
+    }
+    if (bulkCategoryOpen) {
+      setBulkCategoryOpen(false);
+      return;
+    }
+    if (settingsModalOpen) {
+      setSettingsModalOpen(false);
+      return;
+    }
+    if (addModalOpen) {
+      if (addModalBackRef.current && addModalBackRef.current()) {
+        return;
+      }
+      setAddModalOpen(false);
+      setEditingCard(null);
+      return;
+    }
+    if (availableUpdate) {
+      UpdateService.dismissForSession(availableUpdate.version);
+      setAvailableUpdate(null);
+      return;
+    }
+    if (drawerOpen) {
+      setDrawerOpen(false);
+      return;
+    }
+    if (selectedCardIds.length > 0) {
       setSelectedCardIds([]);
       setConfirmBulkDelete(false);
-    });
-    return () => {
-      handle.then((h) => h.remove()).catch(() => {});
+      return;
+    }
+    if (searchQuery.trim().length > 0) {
+      setSearchQuery('');
+      return;
+    }
+    if (activeFilter !== 'all') {
+      setActiveFilter('all');
+      return;
+    }
+    if (Capacitor.isNativePlatform()) {
+      CapacitorApp.minimizeApp().catch(() => {});
+    }
+  };
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        handleBackActionRef.current();
+      }
     };
-  }, [selectionMode]);
+    window.addEventListener('keydown', onKeyDown);
+
+    let backHandle: Promise<{ remove: () => Promise<void> }> | null = null;
+    if (Capacitor.isNativePlatform()) {
+      backHandle = CapacitorApp.addListener('backButton', () => {
+        handleBackActionRef.current();
+      });
+    }
+
+    return () => {
+      window.removeEventListener('keydown', onKeyDown);
+      if (backHandle) {
+        backHandle.then((h) => h.remove()).catch(() => {});
+      }
+    };
+  }, []);
 
   // Thème Clair / Sombre / Système + Options d'accessibilité
   useEffect(() => {
@@ -261,7 +330,7 @@ export function App() {
     }
   }, [cards, loading]);
 
-  // Vérification silencieuse en arrière-plan d'une mise à jour GitHub au lancement
+  // Vérification silencieuse d'une mise à jour GitHub (OTA instantanée ou APK) au lancement
   useEffect(() => {
     if (loading || appLocked) return;
     let cancelled = false;
@@ -274,7 +343,7 @@ export function App() {
       ) {
         setAvailableUpdate(result.update);
       }
-    }, 1500);
+    }, 1200);
 
     return () => {
       cancelled = true;
@@ -384,29 +453,48 @@ export function App() {
       .slice(0, 3);
   }, [visibleCards, activeFilter, searchQuery, selectionMode]);
 
-  const greeting = useMemo(() => {
+  const expiringSoonCards = useMemo(() => {
+    const now = Date.now();
+    return visibleCards.filter((c) => {
+      if (!c.expiryDate) return false;
+      const target = new Date(`${c.expiryDate}T23:59:59`).getTime();
+      const diffDays = Math.ceil((target - now) / 86_400_000);
+      return diffDays <= 15;
+    });
+  }, [visibleCards]);
+
+  const headerInfo = useMemo(() => {
     if (selectionMode) {
       return {
         title: `${selectedCardIds.length} sélectionnée${selectedCardIds.length > 1 ? 's' : ''}`,
-        subtitle: 'Appuyez sur des cartes pour les cocher ou décocher',
+        subtitle: 'Appuyez sur une carte pour cocher ou décocher',
       };
     }
-    if (activeFilter === 'all') {
-      return getTimeGreeting();
-    }
     const count = visibleCards.length;
-    const countText =
-      count === 0
-        ? 'Aucune carte dans cette section'
-        : `${count} ${count > 1 ? 'cartes enregistrées' : 'carte enregistrée'}`;
+    const countLabel =
+      count === 0 ? 'Aucune carte' : `${count} ${count > 1 ? 'cartes' : 'carte'}`;
+
+    if (activeFilter === 'all') {
+      return {
+        title: getTimeGreeting(settings.userName),
+        subtitle: countLabel,
+      };
+    }
     if (activeFilter === 'favorites') {
-      return { title: 'Favoris', subtitle: countText };
+      return { title: 'Favoris', subtitle: countLabel };
     }
     return {
       title: folderMap[activeFilter.folderId]?.name || 'Catégorie',
-      subtitle: countText,
+      subtitle: countLabel,
     };
-  }, [activeFilter, folderMap, visibleCards.length, selectionMode, selectedCardIds.length]);
+  }, [
+    activeFilter,
+    folderMap,
+    visibleCards.length,
+    selectionMode,
+    selectedCardIds.length,
+    settings.userName,
+  ]);
 
   const handleOpenCardCheckout = useCallback(
     async (card: LoyaltyCard) => {
@@ -425,6 +513,20 @@ export function App() {
   const handleCloseCheckout = useCallback(() => {
     setCheckoutCard(null);
   }, []);
+
+  const handleStepCheckoutCard = useCallback(
+    (direction: 'prev' | 'next') => {
+      if (!checkoutCard || visibleCards.length <= 1) return;
+      const idx = visibleCards.findIndex((c) => c.id === checkoutCard.id);
+      if (idx === -1) return;
+      const nextIdx =
+        direction === 'next'
+          ? (idx + 1) % visibleCards.length
+          : (idx - 1 + visibleCards.length) % visibleCards.length;
+      handleOpenCardCheckout(visibleCards[nextIdx]);
+    },
+    [checkoutCard, visibleCards, handleOpenCardCheckout]
+  );
 
   const handleLongPressCard = useCallback(
     async (card: LoyaltyCard) => {
@@ -570,6 +672,75 @@ export function App() {
     await handleUpdateSettings({ ...settings, sortMode: SORT_ORDER[nextIdx] });
   };
 
+  const handleCycleLayoutMode = async () => {
+    await HapticService.tap(settings.hapticIntensity);
+    const nextIdx = (LAYOUT_ORDER.indexOf(layoutMode) + 1) % LAYOUT_ORDER.length;
+    await handleUpdateSettings({ ...settings, cardLayout: LAYOUT_ORDER[nextIdx] });
+  };
+
+  // Glissement tactile gauche -> droite fiable pour ouvrir le tiroir latéral
+  const handleTouchStart = (e: React.TouchEvent) => {
+    if (
+      drawerOpen ||
+      selectionMode ||
+      checkoutCard ||
+      addModalOpen ||
+      settingsModalOpen ||
+      bulkCategoryOpen ||
+      e.touches.length !== 1
+    ) {
+      swipeStartRef.current = null;
+      return;
+    }
+    const target = e.target as HTMLElement | null;
+    if (target?.closest('[data-horizontal-scroll="true"]')) {
+      swipeStartRef.current = null;
+      return;
+    }
+    const t = e.touches[0];
+    swipeStartRef.current = { x: t.clientX, y: t.clientY };
+  };
+
+  const handleTouchMove = (e: React.TouchEvent) => {
+    if (!swipeStartRef.current || e.touches.length !== 1) return;
+    const t = e.touches[0];
+    const dx = t.clientX - swipeStartRef.current.x;
+    const dy = Math.abs(t.clientY - swipeStartRef.current.y);
+
+    // Si l'utilisateur défile verticalement, annule la détection de swipe latéral
+    if (dy > 28 && dy > Math.abs(dx)) {
+      swipeStartRef.current = null;
+      return;
+    }
+
+    const fromLeftZone = swipeStartRef.current.x <= 120;
+    const threshold = fromLeftZone ? 50 : 80;
+    if (dx > threshold && dx > dy * 1.65) {
+      swipeStartRef.current = null;
+      HapticService.tap(settings.hapticIntensity);
+      setDrawerOpen(true);
+    }
+  };
+
+  const handleTouchEnd = () => {
+    swipeStartRef.current = null;
+  };
+
+  const isFilterActive = (target: DrawerFilter) => {
+    if (typeof target === 'string' && typeof activeFilter === 'string') {
+      return target === activeFilter;
+    }
+    if (
+      typeof target === 'object' &&
+      typeof activeFilter === 'object' &&
+      target.type === 'folder' &&
+      activeFilter.type === 'folder'
+    ) {
+      return target.folderId === activeFilter.folderId;
+    }
+    return false;
+  };
+
   if (loading) {
     return (
       <div className="min-h-screen bg-[#F7F8FA] dark:bg-[#0D0E12] text-slate-900 dark:text-white flex items-center justify-center">
@@ -583,36 +754,19 @@ export function App() {
   return (
     <div
       className="relative min-h-screen bg-[#F7F8FA] dark:bg-[#0D0E12] text-slate-900 dark:text-slate-50 flex flex-col transition-colors duration-200"
-      onPointerDown={(e) => {
-        edgeSwipeStartX.current = e.clientX <= 28 && !drawerOpen && !selectionMode ? e.clientX : null;
-      }}
-      onPointerMove={(e) => {
-        if (edgeSwipeStartX.current !== null && e.clientX - edgeSwipeStartX.current > 45) {
-          edgeSwipeStartX.current = null;
-          setDrawerOpen(true);
-        }
-      }}
-      onPointerUp={() => {
-        edgeSwipeStartX.current = null;
-      }}
+      onTouchStart={handleTouchStart}
+      onTouchMove={handleTouchMove}
+      onTouchEnd={handleTouchEnd}
     >
-      {/* Halo ambiant discret */}
-      {!settings.highContrast && (
-        <div
-          aria-hidden="true"
-          className="pointer-events-none fixed inset-x-0 top-0 h-52 bg-gradient-to-b from-blue-500/[0.06] via-indigo-500/[0.02] to-transparent dark:from-blue-500/[0.09] dark:via-indigo-500/[0.03]"
-        />
-      )}
-
-      {/* En-tête épuré */}
-      <header className="relative z-10 max-w-3xl w-full mx-auto px-5 pt-4 pb-3 safe-top">
+      {/* En-tête sobre */}
+      <header className="relative z-10 max-w-3xl w-full mx-auto px-5 pt-4 pb-2 safe-top">
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
             <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-slate-900 dark:text-white leading-tight truncate">
-              {greeting.title}
+              {headerInfo.title}
             </h1>
             <p className="text-sm font-medium text-slate-500 dark:text-slate-400 hc-muted mt-0.5">
-              {greeting.subtitle}
+              {headerInfo.subtitle}
             </p>
           </div>
 
@@ -621,34 +775,111 @@ export function App() {
               <button
                 type="button"
                 onClick={handleSelectAllVisible}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-blue-600 text-white text-xs font-bold shadow-sm active:scale-95 transition-transform"
+                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold shadow-sm active:scale-95 transition-transform ${accent.primaryBtn}`}
               >
                 <Check className="w-3.5 h-3.5" strokeWidth={2.5} />
                 Tout cocher
               </button>
             ) : (
-              <>
-                {activeFilter !== 'all' && (
-                  <button
-                    type="button"
-                    onClick={() => handleSelectFilter('all')}
-                    className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full bg-white dark:bg-[#16181F] hc-surface border border-slate-200 dark:border-slate-800 text-xs font-bold text-slate-700 dark:text-slate-200 shadow-sm active:scale-95 transition-transform"
-                  >
-                    <X className="w-3.5 h-3.5" strokeWidth={2} />
-                    Toutes
-                  </button>
-                )}
-                <span className="px-3 py-1.5 rounded-full bg-white/90 dark:bg-[#16181F]/90 hc-surface border border-slate-200/80 dark:border-slate-800/80 text-xs font-bold text-slate-700 dark:text-slate-200 shadow-sm">
-                  {visibleCards.length} {visibleCards.length > 1 ? 'cartes' : 'carte'}
-                </span>
-              </>
+              activeFilter !== 'all' && (
+                <button
+                  type="button"
+                  onClick={() => handleSelectFilter('all')}
+                  className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full bg-white dark:bg-[#16181F] hc-surface border border-slate-200 dark:border-slate-800 text-xs font-bold text-slate-700 dark:text-slate-200 shadow-sm active:scale-95 transition-transform"
+                >
+                  <X className="w-3.5 h-3.5" strokeWidth={2} />
+                  Toutes
+                </button>
+              )
             )}
           </div>
         </div>
+
+        {/* Barre rapide de catégories sur l'accueil */}
+        {settings.showCategoryBar !== false && !selectionMode && cards.length > 0 && (
+          <div
+            data-horizontal-scroll="true"
+            className="mt-3 flex items-center gap-2 overflow-x-auto no-scrollbar pb-1"
+          >
+            <button
+              type="button"
+              onClick={() => handleSelectFilter('all')}
+              className={`px-3.5 py-1.5 rounded-full text-xs font-semibold border whitespace-nowrap transition-colors shrink-0 ${
+                isFilterActive('all')
+                  ? accent.activePill
+                  : 'bg-white dark:bg-[#16181F] hc-surface text-slate-600 dark:text-slate-300 border-slate-200/80 dark:border-slate-800'
+              }`}
+            >
+              Toutes
+            </button>
+
+            {favoritesCount > 0 && (
+              <button
+                type="button"
+                onClick={() => handleSelectFilter('favorites')}
+                className={`px-3.5 py-1.5 rounded-full text-xs font-semibold border whitespace-nowrap inline-flex items-center gap-1.5 transition-colors shrink-0 ${
+                  isFilterActive('favorites')
+                    ? accent.activePill
+                    : 'bg-white dark:bg-[#16181F] hc-surface text-slate-600 dark:text-slate-300 border-slate-200/80 dark:border-slate-800'
+                }`}
+              >
+                <Star className="w-3 h-3" strokeWidth={2} />
+                Favoris
+              </button>
+            )}
+
+            {folders
+              .filter((f) => (cardCountsByFolder[f.id] || 0) > 0 || f.isPrivate)
+              .map((folder) => {
+                const active = isFilterActive({ type: 'folder', folderId: folder.id });
+                return (
+                  <button
+                    key={folder.id}
+                    type="button"
+                    onClick={() => handleSelectFilter({ type: 'folder', folderId: folder.id })}
+                    className={`px-3.5 py-1.5 rounded-full text-xs font-semibold border whitespace-nowrap inline-flex items-center gap-1.5 transition-colors shrink-0 ${
+                      active
+                        ? accent.activePill
+                        : 'bg-white dark:bg-[#16181F] hc-surface text-slate-600 dark:text-slate-300 border-slate-200/80 dark:border-slate-800'
+                    }`}
+                  >
+                    <span
+                      className="w-2 h-2 rounded-full shrink-0"
+                      style={{ backgroundColor: active ? 'currentColor' : folder.color }}
+                    />
+                    {folder.name}
+                  </button>
+                );
+              })}
+          </div>
+        )}
       </header>
 
       {/* Portefeuille */}
       <main className="relative z-10 flex-1 max-w-3xl w-full mx-auto px-5 pt-2 pb-28 space-y-5">
+        {/* Bandeau discret d'expiration proche */}
+        {expiringSoonCards.length > 0 && !selectionMode && !searchQuery.trim() && (
+          <button
+            type="button"
+            onClick={() => handleOpenCardCheckout(expiringSoonCards[0])}
+            className="w-full p-3 rounded-2xl bg-amber-50 dark:bg-amber-950/35 border border-amber-200 dark:border-amber-800/60 flex items-center justify-between gap-3 text-left active:scale-[0.99] transition-transform"
+          >
+            <div className="min-w-0">
+              <p className="text-xs font-bold text-amber-800 dark:text-amber-200 truncate">
+                {expiringSoonCards.length === 1
+                  ? `${expiringSoonCards[0].customName || expiringSoonCards[0].brandName} arrive à expiration`
+                  : `${expiringSoonCards.length} cartes arrivent à expiration`}
+              </p>
+              <p className="text-[11px] text-amber-700/90 dark:text-amber-300/80 truncate">
+                Appuyez pour vérifier ou utiliser le solde
+              </p>
+            </div>
+            <span className="px-2.5 py-1 rounded-lg bg-amber-500 text-white text-[11px] font-bold shrink-0">
+              Voir
+            </span>
+          </button>
+        )}
+
         {/* Section Récemment ouvertes */}
         <AnimatePresence>
           {recentCards.length > 0 && (
@@ -656,7 +887,7 @@ export function App() {
               initial={{ opacity: 0, y: 8 }}
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, height: 0 }}
-              transition={{ duration: 0.2 }}
+              transition={{ duration: 0.18 }}
               className="space-y-2"
             >
               <div className="flex items-center gap-2 px-0.5">
@@ -666,7 +897,10 @@ export function App() {
                 </h2>
               </div>
 
-              <div className="flex gap-2.5 overflow-x-auto no-scrollbar pb-1">
+              <div
+                data-horizontal-scroll="true"
+                className="flex gap-2.5 overflow-x-auto no-scrollbar pb-1"
+              >
                 {recentCards.map((card) => (
                   <button
                     key={`recent-${card.id}`}
@@ -694,25 +928,22 @@ export function App() {
         {/* Liste / Grille principale */}
         {visibleCards.length === 0 ? (
           <motion.div
-            initial={{ opacity: 0, y: 12 }}
+            initial={{ opacity: 0, y: 10 }}
             animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.22 }}
+            transition={{ duration: 0.2 }}
             className="mt-6 p-8 rounded-3xl bg-white dark:bg-[#16181F] hc-surface border border-slate-200/80 dark:border-slate-800/80 text-center shadow-sm"
           >
-            <div className="relative w-24 h-16 mx-auto mb-5" aria-hidden="true">
-              <div className="absolute inset-x-3 top-0 h-11 rounded-xl bg-blue-500/15 dark:bg-blue-400/20 -rotate-6 border border-blue-500/20" />
-              <div className="absolute inset-x-1 top-2 h-12 rounded-xl bg-slate-900 dark:bg-white text-white dark:text-slate-900 shadow-md flex items-center justify-center">
-                <CreditCard className="w-6 h-6" strokeWidth={1.75} />
-              </div>
+            <div className="w-14 h-14 mx-auto mb-4 rounded-2xl bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 flex items-center justify-center">
+              <CreditCard className="w-7 h-7" strokeWidth={1.75} />
             </div>
 
             <h2 className="text-lg font-bold text-slate-900 dark:text-white">
-              {searchQuery ? 'Aucun résultat' : 'Votre portefeuille est vide'}
+              {searchQuery ? 'Aucun résultat' : 'Aucune carte ici'}
             </h2>
-            <p className="text-sm text-slate-500 dark:text-slate-400 hc-muted mt-1.5 max-w-xs mx-auto leading-relaxed">
+            <p className="text-sm text-slate-500 dark:text-slate-400 hc-muted mt-1 max-w-xs mx-auto leading-relaxed">
               {searchQuery
-                ? 'Aucune carte ne correspond à votre recherche.'
-                : 'Ajoutez votre première carte de fidélité pour l’avoir toujours sous la main en caisse.'}
+                ? 'Essayez un autre nom de magasin ou un numéro.'
+                : 'Ajoutez une carte pour l’afficher rapidement en caisse.'}
             </p>
             {!searchQuery && (
               <button
@@ -721,7 +952,7 @@ export function App() {
                   setEditingCard(null);
                   setAddModalOpen(true);
                 }}
-                className="mt-6 inline-flex items-center gap-2 px-6 py-3.5 rounded-2xl bg-slate-900 dark:bg-white text-white dark:text-slate-900 font-bold text-sm shadow-sm active:scale-95 transition-transform"
+                className={`mt-5 inline-flex items-center gap-2 px-6 py-3.5 rounded-2xl font-bold text-sm shadow-sm active:scale-95 transition-transform ${accent.primaryBtn}`}
               >
                 <Plus className="w-4 h-4" strokeWidth={2.2} />
                 Ajouter une carte
@@ -732,27 +963,50 @@ export function App() {
           <section className="space-y-3">
             <div className="flex items-center justify-between gap-2 px-0.5">
               <h2 className="text-xs font-bold uppercase tracking-wider text-slate-400 hc-muted">
-                {recentCards.length > 0 ? 'Toutes vos cartes' : 'Vos cartes'}
-                {!selectionMode && (
-                  <span className="ml-2 font-medium normal-case opacity-75">
-                    · Appui long pour sélectionner
-                  </span>
-                )}
+                {recentCards.length > 0 ? 'Toutes les cartes' : 'Cartes'}
               </h2>
 
-              {visibleCards.length >= 2 && !selectionMode && (
-                <button
-                  type="button"
-                  onClick={handleCycleSortMode}
-                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white dark:bg-[#16181F] hc-surface border border-slate-200/80 dark:border-slate-800/80 text-[11px] font-semibold text-slate-600 dark:text-slate-300 active:scale-95 transition-transform"
-                >
-                  <ArrowUpDown className="w-3 h-3" strokeWidth={2} />
-                  Tri : {SORT_LABELS[settings.sortMode || 'default']}
-                </button>
+              {!selectionMode && (
+                <div className="flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={handleCycleLayoutMode}
+                    className="w-8 h-7 rounded-lg bg-white dark:bg-[#16181F] hc-surface border border-slate-200/80 dark:border-slate-800/80 text-slate-600 dark:text-slate-300 flex items-center justify-center active:scale-95 transition-transform"
+                    aria-label="Changer la disposition des cartes"
+                    title="Disposition (Cartes / Grille / Liste)"
+                  >
+                    {layoutMode === 'cards' ? (
+                      <Rows3 className="w-3.5 h-3.5" strokeWidth={2} />
+                    ) : layoutMode === 'grid' ? (
+                      <LayoutGrid className="w-3.5 h-3.5" strokeWidth={2} />
+                    ) : (
+                      <List className="w-3.5 h-3.5" strokeWidth={2} />
+                    )}
+                  </button>
+
+                  {visibleCards.length >= 2 && (
+                    <button
+                      type="button"
+                      onClick={handleCycleSortMode}
+                      className="inline-flex items-center gap-1 px-2.5 h-7 rounded-lg bg-white dark:bg-[#16181F] hc-surface border border-slate-200/80 dark:border-slate-800/80 text-[11px] font-semibold text-slate-600 dark:text-slate-300 active:scale-95 transition-transform"
+                    >
+                      <ArrowUpDown className="w-3 h-3" strokeWidth={2} />
+                      {SORT_LABELS[settings.sortMode || 'default']}
+                    </button>
+                  )}
+                </div>
               )}
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div
+              className={
+                layoutMode === 'compact'
+                  ? 'flex flex-col gap-2.5'
+                  : layoutMode === 'grid'
+                    ? 'grid grid-cols-2 sm:grid-cols-3 gap-3'
+                    : 'grid grid-cols-1 sm:grid-cols-2 gap-4'
+              }
+            >
               {visibleCards.map((card, index) => {
                 const folderNames = getCardFolderIds(card)
                   .map((id) => folderMap[id]?.name)
@@ -763,6 +1017,7 @@ export function App() {
                     card={card}
                     folderNames={folderNames}
                     index={index}
+                    layoutMode={layoutMode}
                     highContrast={settings.highContrast}
                     largeText={settings.largeText}
                     selectionMode={selectionMode}
@@ -779,7 +1034,7 @@ export function App() {
         )}
       </main>
 
-      {/* Barre inférieure pleine largeur : bascule entre Navigation et Actions Sélection Multi-Cartes */}
+      {/* Barre inférieure pleine largeur */}
       <div className="fixed bottom-0 inset-x-0 z-30 bg-white/95 dark:bg-[#12141A]/95 hc-surface backdrop-blur-md border-t border-slate-200/80 dark:border-slate-800/80 shadow-sheet safe-bottom">
         {selectionMode ? (
           <div className="max-w-3xl mx-auto px-3.5 pt-2.5 pb-1 flex items-center gap-2">
@@ -798,7 +1053,7 @@ export function App() {
             <button
               type="button"
               onClick={() => setBulkCategoryOpen(true)}
-              className="flex-1 h-12 px-3 rounded-2xl bg-slate-900 dark:bg-white text-white dark:text-slate-900 text-xs sm:text-sm font-bold flex items-center justify-center gap-1.5 active:scale-95 transition-transform"
+              className={`flex-1 h-12 px-3 rounded-2xl text-xs sm:text-sm font-bold flex items-center justify-center gap-1.5 active:scale-95 transition-transform ${accent.primaryBtn}`}
             >
               <FolderPlus className="w-4 h-4" strokeWidth={2} />
               Catégories
@@ -843,7 +1098,7 @@ export function App() {
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="Rechercher..."
-                className="w-full h-12 pl-10 pr-9 rounded-2xl bg-[#F7F8FA] dark:bg-[#1B1E27] border border-slate-200/80 dark:border-slate-800 text-sm font-semibold text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                className={`w-full h-12 pl-10 pr-9 rounded-2xl bg-[#F7F8FA] dark:bg-[#1B1E27] border border-slate-200/80 dark:border-slate-800 text-sm font-semibold text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:ring-2 ${accent.ring}`}
               />
               {searchQuery && (
                 <button
@@ -864,7 +1119,7 @@ export function App() {
                 setEditingCard(null);
                 setAddModalOpen(true);
               }}
-              className="h-12 px-4 sm:px-5 rounded-2xl bg-slate-900 dark:bg-white text-white dark:text-slate-900 font-bold text-sm shadow-sm flex items-center justify-center gap-1.5 shrink-0 active:scale-95 transition-transform"
+              className={`h-12 px-4 sm:px-5 rounded-2xl font-bold text-sm shadow-sm flex items-center justify-center gap-1.5 shrink-0 active:scale-95 transition-transform ${accent.primaryBtn}`}
             >
               <Plus className="w-4 h-4" strokeWidth={2.25} />
               <span>Ajouter</span>
@@ -883,6 +1138,8 @@ export function App() {
           onSelectFilter={handleSelectFilter}
           totalCardsCount={cards.length}
           favoritesCount={favoritesCount}
+          accentColor={settings.accentColor}
+          userName={settings.userName}
           cardCountsByFolder={cardCountsByFolder}
           onSaveFolder={handleSaveFolder}
           onReorderFolders={handleReorderFolders}
@@ -901,12 +1158,18 @@ export function App() {
                 .map((id) => folderMap[id])
                 .filter((f): f is CardFolder => Boolean(f))}
               settings={settings}
+              hasMultipleCards={visibleCards.length > 1}
+              onStepCard={handleStepCheckoutCard}
+              registerBackHandler={(fn) => {
+                checkoutBackRef.current = fn;
+              }}
               onClose={handleCloseCheckout}
               onEdit={(card) => {
                 setCheckoutCard(null);
                 setEditingCard(card);
                 setAddModalOpen(true);
               }}
+              onQuickSave={handleSaveCard}
               onDelete={handleDeleteCard}
               onToggleFavorite={(card) => handleToggleFavorite(card)}
             />
@@ -926,6 +1189,9 @@ export function App() {
                   ? activeFilter.folderId
                   : undefined
               }
+              registerBackHandler={(fn) => {
+                addModalBackRef.current = fn;
+              }}
               onSave={handleSaveCard}
               onCreateFolder={handleSaveFolder}
               onClose={() => {
@@ -1008,12 +1274,14 @@ export function App() {
           )}
         </AnimatePresence>
       </Suspense>
-      {/* Pop-up de mise à jour GitHub détectée */}
+
+      {/* Pop-up de mise à jour GitHub (OTA instantanée ou APK) */}
       <Suspense fallback={null}>
         <AnimatePresence>
           {availableUpdate && (
             <UpdatePromptModal
               update={availableUpdate}
+              accentColor={settings.accentColor}
               onDismiss={() => {
                 UpdateService.dismissForSession(availableUpdate.version);
                 setAvailableUpdate(null);

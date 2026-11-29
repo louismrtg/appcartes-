@@ -53,6 +53,11 @@ jobs:
       - name: Compiler l'application Web (TypeScript + Vite)
         run: npm run build
 
+      - name: Empaqueter le bundle OTA (web-bundle.zip)
+        run: |
+          cd dist
+          zip -r ../web-bundle.zip .
+
       - name: Initialiser et synchroniser Capacitor Android
         run: |
           if [ ! -d "android" ]; then
@@ -63,20 +68,33 @@ jobs:
       - name: Injecter les permissions et le Widget natif Android
         run: node scripts/configure-android.js
 
+      - name: Préparer la clé de signature Release (optionnelle via Secrets)
+        run: |
+          if [ -n "${{ secrets.RELEASE_KEYSTORE_BASE64 }}" ]; then
+            echo "${{ secrets.RELEASE_KEYSTORE_BASE64 }}" | base64 --decode > android/app/release.keystore
+            echo "RELEASE_KEYSTORE_PATH=release.keystore" >> "$GITHUB_ENV"
+          fi
+
       - name: Vérifier la clé de signature Android
         run: keytool -list -keystore android/app/debug.keystore -storepass android
 
-      - name: Compiler l'APK Debug avec Gradle
+      - name: Compiler l'APK Release signé avec Gradle
+        env:
+          RELEASE_KEYSTORE_PASSWORD: ${{ secrets.RELEASE_KEYSTORE_PASSWORD }}
+          RELEASE_KEY_ALIAS: ${{ secrets.RELEASE_KEY_ALIAS }}
+          RELEASE_KEY_PASSWORD: ${{ secrets.RELEASE_KEY_PASSWORD }}
         run: |
           cd android
           chmod +x gradlew
-          ./gradlew assembleDebug --no-daemon
+          ./gradlew assembleRelease --no-daemon
 
-      - name: Publier l'APK en tant qu'Artifact GitHub
+      - name: Publier l'APK et le bundle OTA en tant qu'Artifact GitHub
         uses: actions/upload-artifact@v4
         with:
           name: MesCartes-Android-APK
-          path: android/app/build/outputs/apk/debug/app-debug.apk
+          path: |
+            android/app/build/outputs/apk/release/app-release.apk
+            web-bundle.zip
           retention-days: 90
 
       - name: Créer / Mettre à jour la GitHub Release téléchargeable
@@ -86,10 +104,14 @@ jobs:
           tag_name: v${{ steps.pkg.outputs.version }}
           name: Mes Cartes v${{ steps.pkg.outputs.version }} — APK Android
           body: |
-            Build Android automatique généré depuis `${{ github.sha }}`.
-            Téléchargez **`app-debug.apk`** ci-dessous pour installer **Mes Cartes** sur votre téléphone Android.
-            © Louis Martignon (`@louismrtg`)
-          files: android/app/build/outputs/apk/debug/app-debug.apk
+            <!-- native-version:2 -->
+            Version **v${{ steps.pkg.outputs.version }}** compilée depuis `${{ github.sha }}`.
+
+            - Sur Android (à partir de v2.3.0), les mises à jour d'interface se font directement dans l'application via `web-bundle.zip`.
+            - Pour une première installation ou une mise à jour native, téléchargez **`app-release.apk`** ci-dessous.
+          files: |
+            android/app/build/outputs/apk/release/app-release.apk
+            web-bundle.zip
           prerelease: false
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

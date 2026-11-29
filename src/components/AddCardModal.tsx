@@ -33,6 +33,7 @@ interface AddCardModalProps {
   folders: CardFolder[];
   editingCard?: LoyaltyCard | null;
   defaultFolderId?: string;
+  registerBackHandler?: (handler: (() => boolean) | null) => void;
   onSave: (card: LoyaltyCard) => Promise<void>;
   onCreateFolder: (folder: CardFolder) => Promise<void>;
   onClose: () => void;
@@ -56,12 +57,15 @@ const CUSTOM_PALETTES = [
   { primary: '#B91C1C', secondary: '#7F1D1D' },
   { primary: '#6D28D9', secondary: '#3B0764' },
   { primary: '#C2410C', secondary: '#7C2D12' },
+  { primary: '#0F766E', secondary: '#134E4A' },
+  { primary: '#BE185D', secondary: '#500724' },
 ];
 
 export const AddCardModal: React.FC<AddCardModalProps> = ({
   folders,
   editingCard,
   defaultFolderId,
+  registerBackHandler,
   onSave,
   onCreateFolder,
   onClose,
@@ -317,10 +321,27 @@ export const AddCardModal: React.FC<AddCardModalProps> = ({
     }
   };
 
+  // Gestion du bouton Retour Android (Scanner -> Étape précédente -> Fermeture)
+  useEffect(() => {
+    if (!registerBackHandler) return;
+    registerBackHandler(() => {
+      if (scannerOpen) {
+        setScannerOpen(false);
+        return true;
+      }
+      if (!editingCard && step > 1) {
+        setStep((s) => (s === 3 ? 2 : 1));
+        return true;
+      }
+      return false;
+    });
+    return () => registerBackHandler(null);
+  }, [registerBackHandler, scannerOpen, editingCard, step]);
+
   const stepTitles = {
-    1: 'Choisir une enseigne',
-    2: 'Capturer le numéro',
-    3: editingCard ? 'Modifier la carte' : 'Validation rapide',
+    1: 'Choisir un magasin',
+    2: 'Ajouter le numéro',
+    3: editingCard ? 'Modifier la carte' : 'Détails de la carte',
   };
 
   return (
@@ -386,7 +407,7 @@ export const AddCardModal: React.FC<AddCardModalProps> = ({
                   autoFocus
                   value={brandQuery}
                   onChange={(e) => setBrandQuery(e.target.value)}
-                  placeholder="Rechercher parmi 120+ enseignes ou en ligne..."
+                  placeholder="Rechercher un magasin..."
                   className="w-full pl-10 pr-4 py-3 rounded-xl bg-[#F7F8FA] dark:bg-[#0D0E12] border border-slate-200 dark:border-slate-800 text-sm font-medium text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500"
                 />
               </div>
@@ -607,42 +628,54 @@ export const AddCardModal: React.FC<AddCardModalProps> = ({
         {/* ÉTAPE 3 : Validation rapide */}
         {step === 3 && (
           <form onSubmit={handleSaveCard} className="flex-1 overflow-y-auto p-5 space-y-4">
-            {/* Aperçu carte */}
-            <div
-              className="rounded-2xl p-4 flex items-center justify-between gap-3 text-white shadow-card"
-              style={{
-                background: `linear-gradient(135deg, ${primaryColor} 0%, ${secondaryColor} 100%)`,
-              }}
-            >
-              <div className="flex items-center gap-3 min-w-0">
-                <BrandLogo brandName={brandName || 'Carte'} domain={domain} size="md" />
-                <div className="min-w-0">
-                  <p className="text-base font-bold truncate">
-                    {customName || brandName || 'Ma carte'}
-                  </p>
-                  <p className="text-xs opacity-80 truncate">
-                    {BarcodeService.formatDisplayNumber(barcodeValue, barcodeFormat)}
-                  </p>
+            {/* Aperçu carte + choix de couleur */}
+            <div className="space-y-2.5">
+              <div
+                className="rounded-2xl p-4 flex items-center justify-between gap-3 text-white shadow-card"
+                style={{
+                  background: `linear-gradient(135deg, ${primaryColor} 0%, ${secondaryColor} 100%)`,
+                }}
+              >
+                <div className="flex items-center gap-3 min-w-0">
+                  <BrandLogo brandName={brandName || 'Carte'} domain={domain} size="md" />
+                  <div className="min-w-0">
+                    <p className="text-base font-bold truncate">
+                      {customName || brandName || 'Ma carte'}
+                    </p>
+                    <p className="text-xs opacity-85 truncate">
+                      {BarcodeService.formatDisplayNumber(barcodeValue, barcodeFormat)}
+                    </p>
+                  </div>
                 </div>
               </div>
 
-              {brandId === 'custom' && (
-                <div className="flex gap-1.5 shrink-0">
-                  {CUSTOM_PALETTES.slice(0, 4).map((p) => (
-                    <button
-                      key={p.primary}
-                      type="button"
-                      onClick={() => {
-                        setPrimaryColor(p.primary);
-                        setSecondaryColor(p.secondary);
-                      }}
-                      className="w-6 h-6 rounded-full border-2 border-white/70"
-                      style={{ backgroundColor: p.primary }}
-                      aria-label="Couleur de carte"
-                    />
-                  ))}
+              <div className="flex items-center justify-between gap-2 px-1">
+                <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">
+                  Couleur de la carte
+                </span>
+                <div className="flex items-center gap-1.5 flex-wrap justify-end">
+                  {CUSTOM_PALETTES.map((p) => {
+                    const active = primaryColor.toLowerCase() === p.primary.toLowerCase();
+                    return (
+                      <button
+                        key={p.primary}
+                        type="button"
+                        onClick={() => {
+                          setPrimaryColor(p.primary);
+                          setSecondaryColor(p.secondary);
+                        }}
+                        className={`w-6 h-6 rounded-full flex items-center justify-center transition-transform active:scale-90 ${
+                          active ? 'ring-2 ring-offset-2 ring-slate-900 dark:ring-white dark:ring-offset-[#0D0E12]' : ''
+                        }`}
+                        style={{ backgroundColor: p.primary }}
+                        aria-label={`Couleur ${p.primary}`}
+                      >
+                        {active && <Check className="w-3 h-3 text-white" strokeWidth={2.5} />}
+                      </button>
+                    );
+                  })}
                 </div>
-              )}
+              </div>
             </div>
 
             {editingCard && (
@@ -683,18 +716,39 @@ export const AddCardModal: React.FC<AddCardModalProps> = ({
 
             <div className="p-4 rounded-2xl bg-white dark:bg-[#16181F] border border-slate-200/80 dark:border-slate-800/80 space-y-3">
               {brandId === 'custom' && (
-                <div>
-                  <label className="block text-xs font-semibold text-slate-500 dark:text-slate-400 mb-1">
-                    Nom de l’enseigne
-                  </label>
-                  <input
-                    type="text"
-                    required
-                    value={brandName}
-                    onChange={(e) => setBrandName(e.target.value)}
-                    className="w-full px-3.5 py-2.5 rounded-xl bg-[#F7F8FA] dark:bg-[#0D0E12] border border-slate-200 dark:border-slate-800 text-sm font-semibold"
-                  />
-                </div>
+                <>
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-500 dark:text-slate-400 mb-1">
+                      Nom de l’enseigne
+                    </label>
+                    <input
+                      type="text"
+                      required
+                      value={brandName}
+                      onChange={(e) => setBrandName(e.target.value)}
+                      className="w-full px-3.5 py-2.5 rounded-xl bg-[#F7F8FA] dark:bg-[#0D0E12] border border-slate-200 dark:border-slate-800 text-sm font-semibold"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-500 dark:text-slate-400 mb-1">
+                      Site web pour le logo (optionnel)
+                    </label>
+                    <input
+                      type="text"
+                      value={domain}
+                      onChange={(e) =>
+                        setDomain(
+                          e.target.value
+                            .replace(/^https?:\/\//i, '')
+                            .split('/')[0]
+                            .trim()
+                        )
+                      }
+                      placeholder="Ex: boulangerie-dupont.fr"
+                      className="w-full px-3.5 py-2.5 rounded-xl bg-[#F7F8FA] dark:bg-[#0D0E12] border border-slate-200 dark:border-slate-800 text-sm"
+                    />
+                  </div>
+                </>
               )}
 
               <div>

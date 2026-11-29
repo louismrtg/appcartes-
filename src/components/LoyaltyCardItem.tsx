@@ -1,7 +1,7 @@
 import React, { useRef } from 'react';
 import { motion } from 'framer-motion';
 import { Check, Star } from 'lucide-react';
-import { LoyaltyCard } from '../types';
+import { CardLayoutMode, LoyaltyCard } from '../types';
 import { BrandLogo } from './BrandLogo';
 import { BarcodeService } from '../services/BarcodeService';
 
@@ -9,6 +9,7 @@ interface LoyaltyCardItemProps {
   card: LoyaltyCard;
   folderNames: string[];
   index: number;
+  layoutMode?: CardLayoutMode;
   highContrast?: boolean;
   largeText?: boolean;
   selectionMode?: boolean;
@@ -25,6 +26,7 @@ export const LoyaltyCardItem = React.forwardRef<HTMLDivElement, LoyaltyCardItemP
       card,
       folderNames,
       index,
+      layoutMode = 'cards',
       highContrast = false,
       largeText = false,
       selectionMode = false,
@@ -43,8 +45,8 @@ export const LoyaltyCardItem = React.forwardRef<HTMLDivElement, LoyaltyCardItemP
     const showBrandSubtitle =
       card.customName.trim().toLowerCase() !== card.brandName.trim().toLowerCase();
 
-    const displayedFolders = folderNames.slice(0, 2);
-    const extraFoldersCount = Math.max(0, folderNames.length - 2);
+    const displayedFolders = folderNames.slice(0, layoutMode === 'grid' ? 1 : 2);
+    const extraFoldersCount = Math.max(0, folderNames.length - displayedFolders.length);
 
     let expiryBadge: string | null = null;
     if (card.expiryDate) {
@@ -97,6 +99,107 @@ export const LoyaltyCardItem = React.forwardRef<HTMLDivElement, LoyaltyCardItemP
       onOpen(card);
     };
 
+    const commonInteractionProps = {
+      onPointerDown: handlePointerDown,
+      onPointerMove: handlePointerMove,
+      onPointerUp: cancelLongPress,
+      onPointerCancel: cancelLongPress,
+      onPointerLeave: cancelLongPress,
+      onContextMenu: (e: React.MouseEvent) => e.preventDefault(),
+      onClick: handleClick,
+      role: 'button' as const,
+      tabIndex: 0,
+      onKeyDown: (e: React.KeyboardEvent) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          handleClick();
+        }
+      },
+    };
+
+    // Mode Liste compacte
+    if (layoutMode === 'compact') {
+      return (
+        <motion.div
+          ref={ref}
+          initial={{ opacity: 0, y: 8 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.14, delay: Math.min(index * 0.02, 0.1) }}
+          {...commonInteractionProps}
+          className={`relative w-full rounded-2xl p-3.5 bg-white dark:bg-[#16181F] hc-surface flex items-center gap-3 cursor-pointer select-none shadow-sm transition-transform duration-150 active:scale-[0.985] ${
+            isSelected
+              ? 'ring-2 ring-blue-500 border border-blue-500'
+              : 'border border-slate-200/80 dark:border-slate-800/80'
+          }`}
+        >
+          <span
+            className="w-1.5 h-10 rounded-full shrink-0"
+            style={{ backgroundColor: card.primaryColor }}
+          />
+          <BrandLogo
+            brandName={card.brandName}
+            domain={card.domain}
+            cacheLocally={true}
+            size="sm"
+          />
+          <div className="min-w-0 flex-1">
+            <div className="flex items-center gap-2">
+              <h3
+                className={`font-bold text-slate-900 dark:text-white truncate ${
+                  largeText ? 'text-base' : 'text-sm'
+                }`}
+              >
+                {card.customName || card.brandName}
+              </h3>
+              {card.balance && (
+                <span className="text-[11px] font-bold px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 shrink-0">
+                  {card.balance}
+                </span>
+              )}
+              {expiryBadge && (
+                <span className="text-[11px] font-bold px-2 py-0.5 rounded-md bg-amber-100 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300 shrink-0">
+                  {expiryBadge}
+                </span>
+              )}
+            </div>
+            <p className="text-xs text-slate-500 dark:text-slate-400 hc-muted truncate mt-0.5">
+              {folderNames.length > 0 ? folderNames.join(' · ') : card.brandName}
+            </p>
+          </div>
+
+          {selectionMode ? (
+            <span
+              className={`w-7 h-7 rounded-full flex items-center justify-center border-2 shrink-0 ${
+                isSelected
+                  ? 'bg-blue-600 border-blue-600 text-white'
+                  : 'border-slate-300 dark:border-slate-700 text-transparent'
+              }`}
+              aria-hidden="true"
+            >
+              <Check className="w-3.5 h-3.5" strokeWidth={3} />
+            </span>
+          ) : (
+            <button
+              type="button"
+              onPointerDown={(e) => e.stopPropagation()}
+              onClick={(e) => onToggleFavorite(card, e)}
+              aria-label={card.isFavorite ? 'Retirer des favoris' : 'Ajouter aux favoris'}
+              className="w-9 h-9 rounded-full flex items-center justify-center text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 shrink-0"
+            >
+              <Star
+                strokeWidth={1.75}
+                className={`w-4 h-4 ${
+                  card.isFavorite ? 'fill-amber-400 text-amber-400' : ''
+                }`}
+              />
+            </button>
+          )}
+        </motion.div>
+      );
+    }
+
+    const isGrid = layoutMode === 'grid';
+
     return (
       <motion.div
         ref={ref}
@@ -104,31 +207,19 @@ export const LoyaltyCardItem = React.forwardRef<HTMLDivElement, LoyaltyCardItemP
         animate={{ opacity: 1, y: 0 }}
         exit={{ opacity: 0, scale: 0.95, transition: { duration: 0.14 } }}
         transition={{
-          duration: 0.18,
-          delay: Math.min(index * 0.025, 0.12),
+          duration: 0.16,
+          delay: Math.min(index * 0.02, 0.1),
         }}
-        onPointerDown={handlePointerDown}
-        onPointerMove={handlePointerMove}
-        onPointerUp={cancelLongPress}
-        onPointerCancel={cancelLongPress}
-        onPointerLeave={cancelLongPress}
-        onContextMenu={(e) => e.preventDefault()}
-        onClick={handleClick}
-        role="button"
-        tabIndex={0}
-        onKeyDown={(e) => {
-          if (e.key === 'Enter' || e.key === ' ') {
-            e.preventDefault();
-            handleClick();
-          }
-        }}
+        {...commonInteractionProps}
         style={{
           background: highContrast
             ? `linear-gradient(135deg, ${card.secondaryColor} 0%, #090D16 100%)`
             : `linear-gradient(135deg, ${card.primaryColor} 0%, ${card.secondaryColor} 100%)`,
           color: '#FFFFFF',
         }}
-        className={`group relative aspect-[1.586/1] w-full rounded-2xl p-5 flex flex-col justify-between overflow-hidden cursor-pointer select-none shadow-card transition-transform duration-150 active:scale-[0.98] ${
+        className={`group relative w-full rounded-2xl flex flex-col justify-between overflow-hidden cursor-pointer select-none shadow-card transition-transform duration-150 active:scale-[0.98] ${
+          isGrid ? 'aspect-[1.32/1] p-3.5' : 'aspect-[1.586/1] p-5'
+        } ${
           isSelected
             ? 'ring-4 ring-blue-500 ring-offset-2 dark:ring-offset-[#0D0E12] scale-[0.98]'
             : selectionMode
@@ -138,53 +229,46 @@ export const LoyaltyCardItem = React.forwardRef<HTMLDivElement, LoyaltyCardItemP
                 : 'border border-white/15'
         }`}
       >
-        {/* Reflet tactile discret */}
         {!highContrast && (
-          <>
-            <div
-              aria-hidden="true"
-              className="pointer-events-none absolute -top-24 -right-20 w-56 h-56 rounded-full bg-white/15 blur-2xl"
-            />
-            <div
-              aria-hidden="true"
-              className="pointer-events-none absolute inset-0 opacity-20"
-              style={{
-                backgroundImage:
-                  'linear-gradient(125deg, rgba(255,255,255,0.32) 0%, transparent 42%)',
-              }}
-            />
-          </>
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-0 opacity-20"
+            style={{
+              backgroundImage:
+                'linear-gradient(125deg, rgba(255,255,255,0.3) 0%, transparent 45%)',
+            }}
+          />
         )}
 
-        {/* Ligne supérieure : Logo officiel + Nom + Favori / Checkbox sélection */}
-        <div className="relative z-10 flex items-start justify-between gap-3">
-          <div className="flex items-center gap-3 min-w-0">
+        {/* Ligne supérieure */}
+        <div className="relative z-10 flex items-start justify-between gap-2">
+          <div className="flex items-center gap-2.5 min-w-0">
             <BrandLogo
               brandName={card.brandName}
               domain={card.domain}
               cacheLocally={true}
-              size={largeText ? 'lg' : 'md'}
+              size={isGrid ? 'sm' : largeText ? 'lg' : 'md'}
             />
             <div className="min-w-0">
               <h3
                 className={`font-bold tracking-tight leading-snug truncate ${
-                  largeText ? 'text-xl' : 'text-lg'
+                  isGrid ? 'text-sm' : largeText ? 'text-xl' : 'text-lg'
                 }`}
               >
                 {card.customName || card.brandName}
               </h3>
-              {showBrandSubtitle && (
+              {!isGrid && showBrandSubtitle && (
                 <p className="text-xs font-semibold opacity-85 truncate">{card.brandName}</p>
               )}
               {(card.balance || expiryBadge) && (
-                <div className="flex flex-wrap items-center gap-1.5 mt-1">
+                <div className="flex flex-wrap items-center gap-1 mt-1">
                   {card.balance && (
-                    <span className="text-[11px] font-bold px-2 py-0.5 rounded-md bg-white/20">
+                    <span className="text-[10px] sm:text-[11px] font-bold px-1.5 py-0.5 rounded-md bg-white/20">
                       {card.balance}
                     </span>
                   )}
                   {expiryBadge && (
-                    <span className="text-[11px] font-bold px-2 py-0.5 rounded-md bg-amber-500/80 text-white">
+                    <span className="text-[10px] sm:text-[11px] font-bold px-1.5 py-0.5 rounded-md bg-amber-500/85 text-white">
                       {expiryBadge}
                     </span>
                   )}
@@ -195,14 +279,14 @@ export const LoyaltyCardItem = React.forwardRef<HTMLDivElement, LoyaltyCardItemP
 
           {selectionMode ? (
             <span
-              className={`w-8 h-8 -mr-0.5 -mt-0.5 rounded-full flex items-center justify-center border-2 transition-colors shrink-0 ${
+              className={`w-7 h-7 rounded-full flex items-center justify-center border-2 transition-colors shrink-0 ${
                 isSelected
                   ? 'bg-blue-500 border-white text-white shadow-md'
                   : 'bg-black/30 border-white/75 text-transparent'
               }`}
               aria-hidden="true"
             >
-              <Check className="w-4 h-4" strokeWidth={3} />
+              <Check className="w-3.5 h-3.5" strokeWidth={3} />
             </span>
           ) : (
             <button
@@ -210,7 +294,9 @@ export const LoyaltyCardItem = React.forwardRef<HTMLDivElement, LoyaltyCardItemP
               onPointerDown={(e) => e.stopPropagation()}
               onClick={(e) => onToggleFavorite(card, e)}
               aria-label={card.isFavorite ? 'Retirer des favoris' : 'Ajouter aux favoris'}
-              className={`w-10 h-10 -mr-1.5 -mt-1.5 rounded-full flex items-center justify-center transition-colors shrink-0 active:scale-90 ${
+              className={`rounded-full flex items-center justify-center transition-colors shrink-0 active:scale-90 ${
+                isGrid ? 'w-8 h-8 -mr-1 -mt-1' : 'w-10 h-10 -mr-1.5 -mt-1.5'
+              } ${
                 highContrast
                   ? 'bg-black/60 border border-white/60'
                   : 'bg-black/20 hover:bg-black/30'
@@ -226,21 +312,25 @@ export const LoyaltyCardItem = React.forwardRef<HTMLDivElement, LoyaltyCardItemP
           )}
         </div>
 
-        {/* Ligne inférieure : Numéro discret + Catégories */}
+        {/* Ligne inférieure */}
         <div
-          className={`relative z-10 flex items-end justify-between gap-2 pt-2.5 border-t ${
+          className={`relative z-10 flex items-end justify-between gap-2 pt-2 border-t ${
             highContrast ? 'border-white/40' : 'border-white/15'
           }`}
         >
           <p
-            className={`font-mono font-semibold tracking-widest truncate ${
-              largeText ? 'text-sm sm:text-base' : 'text-xs sm:text-sm opacity-95'
+            className={`font-mono font-semibold tracking-wider truncate ${
+              isGrid
+                ? 'text-[10px] opacity-90'
+                : largeText
+                  ? 'text-sm sm:text-base'
+                  : 'text-xs sm:text-sm opacity-95'
             }`}
           >
             {BarcodeService.formatDisplayNumber(card.barcodeValue, card.barcodeFormat)}
           </p>
 
-          {displayedFolders.length > 0 && (
+          {!isGrid && displayedFolders.length > 0 && (
             <div className="flex items-center gap-1 shrink-0 max-w-[55%]">
               {displayedFolders.map((name) => (
                 <span

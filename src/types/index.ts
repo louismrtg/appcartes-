@@ -1,9 +1,12 @@
-export const APP_VERSION = '2.2.1';
+export const APP_VERSION = '2.3.0';
+export const NATIVE_SHELL_VERSION = 2;
 export const GITHUB_REPO = 'louismrtg/appcartes-';
 
 export type SortMode = 'default' | 'most_used' | 'recent' | 'alpha';
 export type HapticIntensity = 'off' | 'subtle' | 'light' | 'medium';
 export type CheckoutOrientation = 'landscape' | 'portrait';
+export type AccentColor = 'slate' | 'blue' | 'emerald' | 'amber' | 'rose' | 'violet';
+export type CardLayoutMode = 'cards' | 'grid' | 'compact';
 
 export type BarcodeFormat =
   | 'EAN_13'
@@ -101,6 +104,10 @@ export type LockScope = 'app' | 'private_folders';
 
 export interface AppSettings {
   theme: ThemePreference;
+  accentColor: AccentColor;
+  userName: string;
+  cardLayout: CardLayoutMode;
+  showCategoryBar: boolean;
   largeText: boolean;
   highContrast: boolean;
   defaultCheckoutOrientation: CheckoutOrientation;

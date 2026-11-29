@@ -1,7 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { motion } from 'framer-motion';
 import { Capacitor } from '@capacitor/core';
-import { App as CapacitorApp } from '@capacitor/app';
 import { Share } from '@capacitor/share';
 import {
   Check,
@@ -16,6 +15,7 @@ import {
   Star,
   Sun,
   Trash2,
+  Wallet,
   X,
   Zap,
 } from 'lucide-react';
@@ -30,8 +30,12 @@ interface CardCheckoutModalProps {
   card: LoyaltyCard;
   folders: CardFolder[];
   settings: AppSettings;
+  hasMultipleCards?: boolean;
+  onStepCard?: (direction: 'prev' | 'next') => void;
+  registerBackHandler?: (handler: (() => boolean) | null) => void;
   onClose: () => void;
   onEdit: (card: LoyaltyCard) => void;
+  onQuickSave: (card: LoyaltyCard) => Promise<void>;
   onDelete: (cardId: string) => Promise<void>;
   onToggleFavorite: (card: LoyaltyCard) => Promise<void>;
 }
@@ -40,8 +44,12 @@ export const CardCheckoutModal: React.FC<CardCheckoutModalProps> = ({
   card,
   folders,
   settings,
+  hasMultipleCards = false,
+  onStepCard,
+  registerBackHandler,
   onClose,
   onEdit,
+  onQuickSave,
   onDelete,
   onToggleFavorite,
 }) => {
@@ -56,8 +64,50 @@ export const CardCheckoutModal: React.FC<CardCheckoutModalProps> = ({
   const [copied, setCopied] = useState(false);
   const [showNote, setShowNote] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [editingBalance, setEditingBalance] = useState(false);
+  const [balanceDraft, setBalanceDraft] = useState(card.balance || '');
 
-  // Refs stables pour éviter qu'un clic sur Favori/Copier ne redéclenche l'effet matériel
+  const touchStartRef = useRef<{ x: number; y: number } | null>(null);
+
+  useEffect(() => {
+    setBalanceDraft(card.balance || '');
+    setConfirmDelete(false);
+    setEditingBalance(false);
+    setShowNote(false);
+  }, [card.id, card.balance]);
+
+  useEffect(() => {
+    if (!registerBackHandler) return;
+    registerBackHandler(() => {
+      if (immersive) {
+        setImmersive(false);
+        return true;
+      }
+      return false;
+    });
+    return () => registerBackHandler(null);
+  }, [registerBackHandler, immersive]);
+
+  const handleCheckoutTouchStart = (e: React.TouchEvent) => {
+    if (!onStepCard || !hasMultipleCards || immersive || editingBalance || e.touches.length !== 1) {
+      touchStartRef.current = null;
+      return;
+    }
+    touchStartRef.current = { x: e.touches[0].clientX, y: e.touches[0].clientY };
+  };
+
+  const handleCheckoutTouchEnd = (e: React.TouchEvent) => {
+    if (!touchStartRef.current || !onStepCard || e.changedTouches.length !== 1) return;
+    const dx = e.changedTouches[0].clientX - touchStartRef.current.x;
+    const dy = Math.abs(e.changedTouches[0].clientY - touchStartRef.current.y);
+    touchStartRef.current = null;
+
+    if (Math.abs(dx) > 65 && Math.abs(dx) > dy * 1.5) {
+      HapticService.tap(settings.hapticIntensity);
+      onStepCard(dx < 0 ? 'next' : 'prev');
+    }
+  };
+
   const onCloseRef = useRef(onClose);
   onCloseRef.current = onClose;
 
@@ -93,26 +143,8 @@ export const CardCheckoutModal: React.FC<CardCheckoutModalProps> = ({
 
     activateCheckoutHardware();
 
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        handleClose();
-      }
-    };
-    window.addEventListener('keydown', onKeyDown);
-
-    let backListenerPromise: Promise<{ remove: () => Promise<void> }> | null = null;
-    if (Capacitor.isNativePlatform()) {
-      backListenerPromise = CapacitorApp.addListener('backButton', () => {
-        handleClose();
-      });
-    }
-
     return () => {
       mounted = false;
-      window.removeEventListener('keydown', onKeyDown);
-      if (backListenerPromise) {
-        backListenerPromise.then((h) => h.remove()).catch(() => {});
-      }
       BrightnessService.restore();
       OrientationService.restorePortrait(keepAppLandscapeRef.current);
     };
@@ -171,6 +203,16 @@ export const CardCheckoutModal: React.FC<CardCheckoutModalProps> = ({
     await handleCopyNumber();
   };
 
+  const handleSaveQuickBalance = async (e: React.FormEvent) => {
+    e.preventDefault();
+    await onQuickSave({
+      ...card,
+      balance: balanceDraft.trim() || undefined,
+      updatedAt: Date.now(),
+    });
+    setEditingBalance(false);
+  };
+
   const formattedExpiry = card.expiryDate
     ? new Date(`${card.expiryDate}T12:00:00`).toLocaleDateString('fr-FR')
     : null;
@@ -200,8 +242,7 @@ export const CardCheckoutModal: React.FC<CardCheckoutModalProps> = ({
               <p className="text-[11px] sm:text-xs font-medium opacity-85 truncate">
                 {card.brandName}
                 {folders.length > 0 ? ` · ${folders.map((f) => f.name).join(' · ')}` : ''}
-                {card.balance ? ` · ${card.balance}` : ''}
-                {formattedExpiry ? ` · Valide jusqu'au ${formattedExpiry}` : ''}
+                {formattedExpiry ? ` · Jusqu’au ${formattedExpiry}` : ''}
               </p>
             </div>
           </div>
@@ -222,6 +263,21 @@ export const CardCheckoutModal: React.FC<CardCheckoutModalProps> = ({
               )}
             </div>
 
+            {card.balance && !editingBalance && (
+              <button
+                type="button"
+                onClick={() => {
+                  setBalanceDraft(card.balance || '');
+                  setEditingBalance(true);
+                }}
+                className="inline-flex items-center gap-1 px-2.5 py-2 rounded-full bg-white/20 hover:bg-white/30 text-xs font-bold text-white"
+                title="Mettre à jour le solde"
+              >
+                <Wallet className="w-3.5 h-3.5" strokeWidth={2} />
+                <span>{card.balance}</span>
+              </button>
+            )}
+
             <button
               type="button"
               onClick={handleToggleOrientation}
@@ -236,8 +292,8 @@ export const CardCheckoutModal: React.FC<CardCheckoutModalProps> = ({
               type="button"
               onClick={() => setImmersive(true)}
               className="w-10 h-10 rounded-full bg-black/25 hover:bg-black/35 text-white flex items-center justify-center transition-colors shrink-0 active:scale-95"
-              aria-label="Afficher le code-barres en plein écran pur"
-              title="Plein écran pur"
+              aria-label="Afficher le code-barres en plein écran"
+              title="Plein écran"
             >
               <Maximize2 className="w-4 h-4" strokeWidth={2} />
             </button>
@@ -254,6 +310,36 @@ export const CardCheckoutModal: React.FC<CardCheckoutModalProps> = ({
         </header>
       )}
 
+      {/* Édition rapide du solde (carte cadeau / avoir) */}
+      {!immersive && editingBalance && (
+        <form
+          onSubmit={handleSaveQuickBalance}
+          className="mx-4 sm:mx-6 mt-1 p-2.5 rounded-xl bg-black/30 flex items-center gap-2 text-white shrink-0"
+        >
+          <input
+            type="text"
+            autoFocus
+            value={balanceDraft}
+            onChange={(e) => setBalanceDraft(e.target.value)}
+            placeholder="Nouveau solde (ex: 18,50 €)"
+            className="flex-1 px-3 py-1.5 rounded-lg bg-white/15 text-sm font-bold text-white placeholder:text-white/60 focus:outline-none"
+          />
+          <button
+            type="submit"
+            className="px-3 py-1.5 rounded-lg bg-white text-slate-900 text-xs font-bold"
+          >
+            OK
+          </button>
+          <button
+            type="button"
+            onClick={() => setEditingBalance(false)}
+            className="px-2 py-1.5 rounded-lg bg-white/15 text-xs font-semibold"
+          >
+            Annuler
+          </button>
+        </form>
+      )}
+
       {/* Bouton discret pour quitter le plein écran pur */}
       {immersive && (
         <button
@@ -268,6 +354,8 @@ export const CardCheckoutModal: React.FC<CardCheckoutModalProps> = ({
 
       {/* Zone centrale pleine largeur */}
       <main
+        onTouchStart={handleCheckoutTouchStart}
+        onTouchEnd={handleCheckoutTouchEnd}
         onClick={() => {
           if (immersive) setImmersive(false);
         }}
@@ -295,7 +383,7 @@ export const CardCheckoutModal: React.FC<CardCheckoutModalProps> = ({
         {!immersive && card.notes && card.notes.trim().length > 0 && (
           <div className="mt-2 w-full rounded-xl bg-black/25 px-3.5 py-2 text-white flex items-center justify-between gap-3 shrink-0">
             <p className="text-xs sm:text-sm font-medium truncate">
-              {showNote ? card.notes : 'Note personnelle masquée'}
+              {showNote ? card.notes : 'Note masquée'}
             </p>
             <button
               type="button"

@@ -8,9 +8,11 @@ import {
   ExternalLink,
   Fingerprint,
   KeyRound,
+  LayoutGrid,
   Loader2,
   Lock,
   Moon,
+  Palette,
   RefreshCw,
   RotateCw,
   Shield,
@@ -19,6 +21,7 @@ import {
   Sun,
   Type,
   Upload,
+  User,
   Vibrate,
   X,
   Zap,
@@ -26,6 +29,7 @@ import {
 import {
   APP_VERSION,
   AppSettings,
+  CardLayoutMode,
   CheckoutOrientation,
   GITHUB_REPO,
   HapticIntensity,
@@ -33,6 +37,7 @@ import {
   LoyaltyCard,
   ThemePreference,
 } from '../types';
+import { ACCENT_LIST, getAccent } from '../utils/accentTheme';
 import { BiometricService } from '../services/BiometricService';
 import { HapticService } from '../services/HapticService';
 import { StorageService } from '../services/StorageService';
@@ -158,6 +163,8 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
     }
   };
 
+  const accent = getAccent(settings.accentColor);
+  const pinnedCardsCount = cards.filter((c) => c.isPinnedWidget).length;
   const mainWidgetCardId =
     cards.find((c) => c.isMainWidgetCard)?.id ||
     cards.find((c) => c.isPinnedWidget)?.id ||
@@ -179,12 +186,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
         className="w-full sm:max-w-xl h-[92dvh] sm:h-auto sm:max-h-[90dvh] bg-[#F7F8FA] dark:bg-[#0D0E12] rounded-t-3xl sm:rounded-3xl shadow-2xl flex flex-col overflow-hidden safe-bottom"
       >
         <div className="px-5 pt-5 pb-3.5 bg-white dark:bg-[#16181F] border-b border-slate-200/80 dark:border-slate-800/80 flex items-center justify-between">
-          <div>
-            <h2 className="text-lg font-bold text-slate-900 dark:text-white">Paramètres</h2>
-            <p className="text-xs text-slate-500 dark:text-slate-400">
-              Apparence, sécurité, widgets et sauvegarde
-            </p>
-          </div>
+          <h2 className="text-lg font-bold text-slate-900 dark:text-white">Paramètres</h2>
           <button
             type="button"
             onClick={onClose}
@@ -203,15 +205,115 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
             </div>
           )}
 
+          {/* Personnalisation */}
+          <section className="space-y-2.5">
+            <h3 className="text-xs font-bold uppercase tracking-wider text-slate-400 hc-muted px-1">
+              Personnalisation
+            </h3>
+
+            <div className="rounded-2xl bg-white dark:bg-[#16181F] hc-surface border border-slate-200/80 dark:border-slate-800/80 divide-y divide-slate-200/70 dark:divide-slate-800/70">
+              <div className="p-4 space-y-2">
+                <label className="flex items-center gap-2 text-sm font-semibold text-slate-900 dark:text-white">
+                  <User className="w-4 h-4 text-slate-500 hc-muted" strokeWidth={1.75} />
+                  Prénom affiché à l’accueil (optionnel)
+                </label>
+                <input
+                  type="text"
+                  value={settings.userName || ''}
+                  onChange={(e) => onUpdateSettings({ ...settings, userName: e.target.value })}
+                  placeholder="Ex: Papa, Louis..."
+                  maxLength={24}
+                  className="w-full px-3.5 py-2.5 rounded-xl bg-[#F7F8FA] dark:bg-[#0D0E12] border border-slate-200 dark:border-slate-800 text-sm font-semibold text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500"
+                />
+              </div>
+
+              <div className="p-4 space-y-2.5">
+                <div className="flex items-center gap-2 text-sm font-semibold text-slate-900 dark:text-white">
+                  <Palette className="w-4 h-4 text-slate-500 hc-muted" strokeWidth={1.75} />
+                  Couleur d’accent
+                </div>
+                <div className="grid grid-cols-3 sm:grid-cols-6 gap-2">
+                  {ACCENT_LIST.map((pal) => {
+                    const selected = (settings.accentColor || 'slate') === pal.id;
+                    return (
+                      <button
+                        key={pal.id}
+                        type="button"
+                        onClick={() => onUpdateSettings({ ...settings, accentColor: pal.id })}
+                        className={`py-2 px-2 rounded-xl text-xs font-semibold flex items-center justify-center gap-1.5 border transition-colors ${
+                          selected
+                            ? `${accent.primaryBtn} border-transparent`
+                            : 'bg-[#F7F8FA] dark:bg-[#0D0E12] text-slate-700 dark:text-slate-300 border-slate-200/70 dark:border-slate-800'
+                        }`}
+                      >
+                        <span
+                          className="w-3 h-3 rounded-full shrink-0 border border-white/50"
+                          style={{ backgroundColor: pal.swatch }}
+                        />
+                        <span>{pal.label}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              <div className="p-4 space-y-2.5">
+                <div className="flex items-center gap-2 text-sm font-semibold text-slate-900 dark:text-white">
+                  <LayoutGrid className="w-4 h-4 text-slate-500 hc-muted" strokeWidth={1.75} />
+                  Affichage des cartes
+                </div>
+                <div className="grid grid-cols-3 gap-2">
+                  {(
+                    [
+                      { id: 'cards', label: 'Cartes' },
+                      { id: 'grid', label: 'Grille' },
+                      { id: 'compact', label: 'Liste' },
+                    ] as { id: CardLayoutMode; label: string }[]
+                  ).map((mode) => (
+                    <button
+                      key={mode.id}
+                      type="button"
+                      onClick={() => onUpdateSettings({ ...settings, cardLayout: mode.id })}
+                      className={`py-2.5 rounded-xl text-xs font-semibold transition-colors ${
+                        (settings.cardLayout || 'cards') === mode.id
+                          ? accent.primaryBtn
+                          : 'bg-[#F7F8FA] dark:bg-[#0D0E12] text-slate-600 dark:text-slate-300 border border-slate-200/70 dark:border-slate-800'
+                      }`}
+                    >
+                      {mode.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <label className="flex items-center justify-between p-4 cursor-pointer">
+                <span className="pr-3">
+                  <span className="block font-semibold text-sm text-slate-900 dark:text-white">
+                    Barre des catégories sur l’accueil
+                  </span>
+                  <span className="block text-xs text-slate-500 dark:text-slate-400 hc-muted">
+                    Permet de filtrer en un appui sous le titre
+                  </span>
+                </span>
+                <input
+                  type="checkbox"
+                  checked={settings.showCategoryBar !== false}
+                  onChange={(e) => toggleSetting('showCategoryBar', e.target.checked)}
+                  className={`w-5 h-5 shrink-0 ${accent.checkbox}`}
+                />
+              </label>
+            </div>
+          </section>
+
           {/* Thème Clair / Sombre / Système */}
           <section className="space-y-2.5">
             <h3 className="text-xs font-bold uppercase tracking-wider text-slate-400 hc-muted px-1">
-              Apparence &amp; Confort visuel
+              Apparence &amp; Lisibilité
             </h3>
             <div className="p-4 rounded-2xl bg-white dark:bg-[#16181F] hc-surface border border-slate-200/80 dark:border-slate-800/80 space-y-3">
               <div className="flex items-center gap-2 text-sm font-semibold text-slate-900 dark:text-white">
                 <Moon className="w-4 h-4 text-slate-500 hc-muted" strokeWidth={1.75} />
-                Thème de l’application
+                Thème
               </div>
               <div className="grid grid-cols-3 gap-2">
                 {(
@@ -227,7 +329,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                     onClick={() => onUpdateSettings({ ...settings, theme: item.id })}
                     className={`py-2.5 rounded-xl text-xs font-semibold transition-colors ${
                       settings.theme === item.id
-                        ? 'bg-slate-900 dark:bg-white text-white dark:text-slate-900'
+                        ? accent.primaryBtn
                         : 'bg-[#F7F8FA] dark:bg-[#0D0E12] text-slate-600 dark:text-slate-300 border border-slate-200/70 dark:border-slate-800'
                     }`}
                   >
@@ -243,10 +345,10 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   <Type className="w-4 h-4 text-slate-500 hc-muted shrink-0" strokeWidth={1.75} />
                   <span>
                     <span className="block font-semibold text-sm text-slate-900 dark:text-white">
-                      Texte agrandi (confort visuel)
+                      Texte agrandi
                     </span>
                     <span className="block text-xs text-slate-500 dark:text-slate-400 hc-muted">
-                      Grossit les textes, boutons et numéros de cartes
+                      Agrandit textes, boutons et numéros
                     </span>
                   </span>
                 </span>
@@ -254,7 +356,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   type="checkbox"
                   checked={settings.largeText}
                   onChange={(e) => toggleSetting('largeText', e.target.checked)}
-                  className="w-5 h-5 accent-blue-600 shrink-0"
+                  className={`w-5 h-5 shrink-0 ${accent.checkbox}`}
                 />
               </label>
 
@@ -266,7 +368,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                       Contraste élevé
                     </span>
                     <span className="block text-xs text-slate-500 dark:text-slate-400 hc-muted">
-                      Renforce les bordures et la lisibilité à l’écran
+                      Contours plus nets et contraste renforcé
                     </span>
                   </span>
                 </span>
@@ -274,7 +376,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   type="checkbox"
                   checked={settings.highContrast}
                   onChange={(e) => toggleSetting('highContrast', e.target.checked)}
-                  className="w-5 h-5 accent-blue-600 shrink-0"
+                  className={`w-5 h-5 shrink-0 ${accent.checkbox}`}
                 />
               </label>
             </div>
@@ -302,7 +404,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   type="checkbox"
                   checked={settings.autoMaxBrightness}
                   onChange={(e) => toggleSetting('autoMaxBrightness', e.target.checked)}
-                  className="w-5 h-5 accent-blue-600 shrink-0"
+                  className={`w-5 h-5 shrink-0 ${accent.checkbox}`}
                 />
               </label>
 
@@ -337,7 +439,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                       }
                       className={`py-2.5 px-3 rounded-xl text-xs font-semibold transition-colors ${
                         (settings.defaultCheckoutOrientation || 'landscape') === opt.id
-                          ? 'bg-slate-900 dark:bg-white text-white dark:text-slate-900'
+                          ? accent.primaryBtn
                           : 'bg-[#F7F8FA] dark:bg-[#0D0E12] text-slate-600 dark:text-slate-300 border border-slate-200/70 dark:border-slate-800'
                       }`}
                     >
@@ -363,7 +465,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   type="checkbox"
                   checked={settings.lockAppLandscape}
                   onChange={(e) => toggleSetting('lockAppLandscape', e.target.checked)}
-                  className="w-5 h-5 accent-blue-600 shrink-0"
+                  className={`w-5 h-5 shrink-0 ${accent.checkbox}`}
                 />
               </label>
 
@@ -383,7 +485,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   type="checkbox"
                   checked={settings.keepAwake}
                   onChange={(e) => toggleSetting('keepAwake', e.target.checked)}
-                  className="w-5 h-5 accent-blue-600 shrink-0"
+                  className={`w-5 h-5 shrink-0 ${accent.checkbox}`}
                 />
               </label>
 
@@ -421,7 +523,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                       }}
                       className={`py-2.5 px-1.5 rounded-xl text-[11px] font-semibold transition-colors ${
                         (settings.hapticIntensity || 'off') === item.id
-                          ? 'bg-slate-900 dark:bg-white text-white dark:text-slate-900'
+                          ? accent.primaryBtn
                           : 'bg-[#F7F8FA] dark:bg-[#0D0E12] text-slate-600 dark:text-slate-300 border border-slate-200/70 dark:border-slate-800'
                       }`}
                     >
@@ -456,7 +558,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   type="checkbox"
                   checked={settings.lockOnStartup}
                   onChange={(e) => toggleSetting('lockOnStartup', e.target.checked)}
-                  className="w-4 h-4 accent-blue-600"
+                  className={`w-5 h-5 shrink-0 ${accent.checkbox}`}
                 />
               </label>
 
@@ -476,7 +578,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   type="checkbox"
                   checked={settings.biometricEnabled}
                   onChange={(e) => toggleSetting('biometricEnabled', e.target.checked)}
-                  className="w-4 h-4 accent-blue-600"
+                  className={`w-5 h-5 shrink-0 ${accent.checkbox}`}
                 />
               </label>
 
@@ -498,7 +600,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                       onClick={() => onUpdateSettings({ ...settings, lockScope: scope.id })}
                       className={`py-2.5 px-2 rounded-xl text-xs font-semibold transition-colors ${
                         settings.lockScope === scope.id
-                          ? 'bg-slate-900 dark:bg-white text-white dark:text-slate-900'
+                          ? accent.primaryBtn
                           : 'bg-[#F7F8FA] dark:bg-[#0D0E12] text-slate-600 dark:text-slate-300 border border-slate-200/70 dark:border-slate-800'
                       }`}
                     >
@@ -512,7 +614,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 <button
                   type="button"
                   onClick={() => setShowPinSetup(true)}
-                  className="flex-1 py-2.5 px-3 rounded-xl bg-slate-900 dark:bg-white text-white dark:text-slate-900 text-xs font-bold flex items-center justify-center gap-1.5"
+                  className={`flex-1 py-2.5 px-3 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 ${accent.primaryBtn}`}
                 >
                   <KeyRound className="w-3.5 h-3.5" strokeWidth={1.75} />
                   {settings.pinHash ? 'Modifier le code PIN' : 'Définir un code PIN (4 ou 6 chiffres)'}
@@ -559,7 +661,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               ) : (
                 <div className="space-y-2">
                   <p className="text-xs font-semibold text-slate-500 dark:text-slate-400">
-                    Choisissez jusqu’à 3 cartes pour « Accès Rapide » et l’étoile pour « Carte Favorite Directe » :
+                    Cartes pour « Accès Rapide » ({Math.min(pinnedCardsCount, 3)} / 3 affichées) et étoile pour « Carte Favorite Directe » :
                   </p>
                   {cards.map((card) => {
                     const isMain = card.id === mainWidgetCardId;
@@ -670,14 +772,14 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                     Version installée : v{APP_VERSION}
                   </p>
                   <p className="text-xs text-slate-500 dark:text-slate-400 hc-muted">
-                    Les nouvelles versions APK conservent toutes vos cartes locales
+                    Mises à jour directes sans perte de cartes
                   </p>
                 </div>
                 <button
                   type="button"
                   disabled={checkingUpdate}
                   onClick={handleCheckUpdate}
-                  className="px-3.5 py-2 rounded-xl bg-slate-900 dark:bg-white text-white dark:text-slate-900 text-xs font-bold flex items-center gap-1.5 shrink-0 disabled:opacity-50"
+                  className={`px-3.5 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5 shrink-0 disabled:opacity-50 ${accent.primaryBtn}`}
                 >
                   {checkingUpdate ? (
                     <Loader2 className="w-3.5 h-3.5 animate-spin" strokeWidth={2} />

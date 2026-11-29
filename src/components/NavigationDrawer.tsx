@@ -14,7 +14,8 @@ import {
   Trash2,
   X,
 } from 'lucide-react';
-import { CardFolder, DrawerFilter, FolderIconName } from '../types';
+import { AccentColor, CardFolder, DrawerFilter, FolderIconName } from '../types';
+import { getAccent } from '../utils/accentTheme';
 import { FOLDER_ICON_OPTIONS, FolderIcon } from './FolderIcon';
 
 interface NavigationDrawerProps {
@@ -25,6 +26,8 @@ interface NavigationDrawerProps {
   onSelectFilter: (filter: DrawerFilter) => void;
   totalCardsCount: number;
   favoritesCount: number;
+  accentColor?: AccentColor;
+  userName?: string;
   cardCountsByFolder: Record<string, number>;
   onSaveFolder: (folder: CardFolder) => Promise<void>;
   onReorderFolders: (ordered: CardFolder[]) => Promise<void>;
@@ -53,6 +56,8 @@ export const NavigationDrawer: React.FC<NavigationDrawerProps> = ({
   onSelectFilter,
   totalCardsCount,
   favoritesCount,
+  accentColor,
+  userName,
   cardCountsByFolder,
   onSaveFolder,
   onReorderFolders,
@@ -61,6 +66,7 @@ export const NavigationDrawer: React.FC<NavigationDrawerProps> = ({
 }) => {
   const [editingFolder, setEditingFolder] = useState<Partial<CardFolder> | null>(null);
   const [isManageMode, setIsManageMode] = useState(false);
+  const accent = getAccent(accentColor);
 
   const isSelected = (filter: DrawerFilter) => {
     if (typeof filter === 'string' && typeof activeFilter === 'string') {
@@ -152,15 +158,15 @@ export const NavigationDrawer: React.FC<NavigationDrawerProps> = ({
             {/* En-tête sobre */}
             <div className="px-5 pt-4 pb-4 border-b border-slate-200/70 dark:border-slate-800/80 flex items-center justify-between">
               <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-xl bg-slate-900 dark:bg-white text-white dark:text-slate-900 flex items-center justify-center">
+                <div className={`w-10 h-10 rounded-xl flex items-center justify-center ${accent.primaryBtn}`}>
                   <CreditCard className="w-5 h-5" strokeWidth={1.75} />
                 </div>
                 <div>
                   <h2 className="text-base font-bold text-slate-900 dark:text-white leading-tight">
-                    Mes Cartes
+                    {userName?.trim() ? `Cartes de ${userName.trim()}` : 'Mes Cartes'}
                   </h2>
                   <p className="text-xs text-slate-500 dark:text-slate-400">
-                    Portefeuille personnel
+                    {totalCardsCount} {totalCardsCount > 1 ? 'cartes' : 'carte'}
                   </p>
                 </div>
               </div>
@@ -180,7 +186,7 @@ export const NavigationDrawer: React.FC<NavigationDrawerProps> = ({
                   onClick={() => handleSelect('all')}
                   className={`w-full flex items-center justify-between px-3.5 py-3 rounded-xl text-sm font-semibold transition-colors ${
                     isSelected('all')
-                      ? 'bg-slate-900 dark:bg-white text-white dark:text-slate-900'
+                      ? accent.primaryBtn
                       : 'text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800/70'
                   }`}
                 >
@@ -195,7 +201,7 @@ export const NavigationDrawer: React.FC<NavigationDrawerProps> = ({
                   onClick={() => handleSelect('favorites')}
                   className={`w-full flex items-center justify-between px-3.5 py-3 rounded-xl text-sm font-semibold transition-colors ${
                     isSelected('favorites')
-                      ? 'bg-slate-900 dark:bg-white text-white dark:text-slate-900'
+                      ? accent.primaryBtn
                       : 'text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800/70'
                   }`}
                 >
@@ -248,7 +254,7 @@ export const NavigationDrawer: React.FC<NavigationDrawerProps> = ({
                           }
                           className={`flex-1 flex items-center justify-between px-3 py-2.5 rounded-xl text-left text-sm font-semibold transition-colors ${
                             active
-                              ? 'bg-slate-900 dark:bg-white text-white dark:text-slate-900'
+                              ? accent.primaryBtn
                               : 'text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800/70'
                           }`}
                         >
