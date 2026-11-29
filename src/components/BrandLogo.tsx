@@ -11,8 +11,8 @@ interface BrandLogoProps {
 }
 
 const SIZE_CLASSES = {
-  sm: 'w-9 h-9 rounded-xl',
-  md: 'w-11 h-11 rounded-xl',
+  sm: 'w-9 h-9 rounded-[11px]',
+  md: 'w-11 h-11 rounded-[14px]',
   lg: 'w-14 h-14 rounded-2xl',
 };
 
@@ -77,7 +77,7 @@ export const BrandLogo: React.FC<BrandLogoProps> = ({
 
   return (
     <div
-      className={`${SIZE_CLASSES[size]} shrink-0 bg-white dark:bg-white border border-slate-200/80 shadow-sm flex items-center justify-center overflow-hidden p-1.5 ${className}`}
+      className={`${SIZE_CLASSES[size]} shrink-0 bg-white dark:bg-white ring-1 ring-black/8 shadow-[0_2px_8px_rgba(0,0,0,0.12)] flex items-center justify-center overflow-hidden p-1.5 ${className}`}
     >
       {activeSrc ? (
         <img

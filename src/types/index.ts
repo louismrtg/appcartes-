@@ -1,4 +1,4 @@
-export const APP_VERSION = '2.3.0';
+export const APP_VERSION = '2.4.0';
 export const NATIVE_SHELL_VERSION = 2;
 export const GITHUB_REPO = 'louismrtg/appcartes-';
 
@@ -30,7 +30,11 @@ export type FolderIconName =
   | 'folder'
   | 'star'
   | 'gift'
-  | 'coffee';
+  | 'coffee'
+  | 'home'
+  | 'pill'
+  | 'film'
+  | 'book';
 
 export type DrawerFilter =
   | 'all'

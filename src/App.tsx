@@ -5,6 +5,7 @@ import { App as CapacitorApp } from '@capacitor/app';
 import {
   ArrowUpDown,
   Check,
+  ChevronRight,
   Clock,
   CreditCard,
   FolderPlus,
@@ -37,6 +38,7 @@ import { AvailableUpdate, UpdateService } from './services/UpdateService';
 import { getAccent } from './utils/accentTheme';
 import { LoyaltyCardItem } from './components/LoyaltyCardItem';
 import { BrandLogo } from './components/BrandLogo';
+import { FolderIcon } from './components/FolderIcon';
 
 const NavigationDrawer = lazy(() =>
   import('./components/NavigationDrawer').then((m) => ({ default: m.NavigationDrawer }))
@@ -75,6 +77,19 @@ function getTimeGreeting(userName?: string): string {
   const base = hour >= 5 && hour < 18 ? 'Bonjour' : 'Bonsoir';
   const cleanName = userName?.trim();
   return cleanName ? `${base} ${cleanName}` : base;
+}
+
+function getFormattedToday(): string {
+  try {
+    const raw = new Intl.DateTimeFormat('fr-FR', {
+      weekday: 'long',
+      day: 'numeric',
+      month: 'long',
+    }).format(new Date());
+    return raw.charAt(0).toUpperCase() + raw.slice(1);
+  } catch {
+    return '';
+  }
 }
 
 export function App() {
@@ -741,11 +756,13 @@ export function App() {
     return false;
   };
 
+  const todayLabel = useMemo(() => getFormattedToday(), []);
+
   if (loading) {
     return (
-      <div className="min-h-screen bg-[#F7F8FA] dark:bg-[#0D0E12] text-slate-900 dark:text-white flex items-center justify-center">
-        <div className="w-12 h-12 rounded-2xl bg-slate-900 dark:bg-white text-white dark:text-slate-900 flex items-center justify-center animate-pulse">
-          <CreditCard className="w-6 h-6" strokeWidth={1.75} />
+      <div className="min-h-screen bg-[#F3F1EC] dark:bg-[#111113] text-zinc-900 dark:text-white flex items-center justify-center">
+        <div className="w-12 h-12 rounded-2xl bg-zinc-900 dark:bg-white text-white dark:text-zinc-900 flex items-center justify-center animate-pulse shadow-lg">
+          <CreditCard className="w-6 h-6" strokeWidth={2} />
         </div>
       </div>
     );
@@ -753,63 +770,76 @@ export function App() {
 
   return (
     <div
-      className="relative min-h-screen bg-[#F7F8FA] dark:bg-[#0D0E12] text-slate-900 dark:text-slate-50 flex flex-col transition-colors duration-200"
+      className="relative min-h-screen bg-[#F3F1EC] dark:bg-[#111113] text-zinc-900 dark:text-zinc-100 flex flex-col transition-colors duration-200"
       onTouchStart={handleTouchStart}
       onTouchMove={handleTouchMove}
       onTouchEnd={handleTouchEnd}
     >
-      {/* En-tête sobre */}
+      {/* En-tête éditorial chaleureux */}
       <header className="relative z-10 max-w-3xl w-full mx-auto px-5 pt-4 pb-2 safe-top">
-        <div className="flex items-start justify-between gap-3">
+        <div className="flex items-end justify-between gap-3">
           <div className="min-w-0">
-            <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-slate-900 dark:text-white leading-tight truncate">
+            {!selectionMode && activeFilter === 'all' && todayLabel && (
+              <p className="text-[11px] font-bold uppercase tracking-[0.12em] text-zinc-500 dark:text-zinc-400 hc-muted mb-0.5">
+                {todayLabel}
+              </p>
+            )}
+            <h1 className="text-[26px] sm:text-3xl font-extrabold tracking-tight text-zinc-900 dark:text-white leading-tight truncate">
               {headerInfo.title}
             </h1>
-            <p className="text-sm font-medium text-slate-500 dark:text-slate-400 hc-muted mt-0.5">
-              {headerInfo.subtitle}
-            </p>
+            {selectionMode && (
+              <p className="text-xs font-medium text-zinc-500 dark:text-zinc-400 hc-muted mt-0.5">
+                {headerInfo.subtitle}
+              </p>
+            )}
           </div>
 
-          <div className="flex items-center gap-2 shrink-0 pt-1">
+          <div className="flex items-center gap-2 shrink-0 pb-0.5">
             {selectionMode ? (
               <button
                 type="button"
                 onClick={handleSelectAllVisible}
-                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold shadow-sm active:scale-95 transition-transform ${accent.primaryBtn}`}
+                className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full text-xs font-bold shadow-sm active:scale-95 transition-transform ${accent.primaryBtn}`}
               >
                 <Check className="w-3.5 h-3.5" strokeWidth={2.5} />
                 Tout cocher
               </button>
             ) : (
-              activeFilter !== 'all' && (
-                <button
-                  type="button"
-                  onClick={() => handleSelectFilter('all')}
-                  className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full bg-white dark:bg-[#16181F] hc-surface border border-slate-200 dark:border-slate-800 text-xs font-bold text-slate-700 dark:text-slate-200 shadow-sm active:scale-95 transition-transform"
-                >
-                  <X className="w-3.5 h-3.5" strokeWidth={2} />
-                  Toutes
-                </button>
-              )
+              <>
+                {activeFilter !== 'all' && (
+                  <button
+                    type="button"
+                    onClick={() => handleSelectFilter('all')}
+                    className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full surface-card hc-surface text-xs font-bold text-zinc-700 dark:text-zinc-200 active:scale-95 transition-transform"
+                  >
+                    <X className="w-3.5 h-3.5" strokeWidth={2} />
+                    Toutes
+                  </button>
+                )}
+                <span className="px-3 py-1.5 rounded-full surface-card hc-surface text-xs font-bold text-zinc-700 dark:text-zinc-200">
+                  {headerInfo.subtitle}
+                </span>
+              </>
             )}
           </div>
         </div>
 
-        {/* Barre rapide de catégories sur l'accueil */}
+        {/* Barre rapide de catégories avec icônes duotone */}
         {settings.showCategoryBar !== false && !selectionMode && cards.length > 0 && (
           <div
             data-horizontal-scroll="true"
-            className="mt-3 flex items-center gap-2 overflow-x-auto no-scrollbar pb-1"
+            className="mt-3.5 flex items-center gap-2 overflow-x-auto no-scrollbar pb-1"
           >
             <button
               type="button"
               onClick={() => handleSelectFilter('all')}
-              className={`px-3.5 py-1.5 rounded-full text-xs font-semibold border whitespace-nowrap transition-colors shrink-0 ${
+              className={`px-3.5 py-2 rounded-2xl text-xs font-bold border whitespace-nowrap inline-flex items-center gap-1.5 transition-all shrink-0 active:scale-95 ${
                 isFilterActive('all')
-                  ? accent.activePill
-                  : 'bg-white dark:bg-[#16181F] hc-surface text-slate-600 dark:text-slate-300 border-slate-200/80 dark:border-slate-800'
+                  ? `${accent.activePill} shadow-sm`
+                  : 'surface-card hc-surface text-zinc-700 dark:text-zinc-200'
               }`}
             >
+              <LayoutGrid className="w-3.5 h-3.5" fill="currentColor" fillOpacity={0.16} strokeWidth={2} />
               Toutes
             </button>
 
@@ -817,13 +847,18 @@ export function App() {
               <button
                 type="button"
                 onClick={() => handleSelectFilter('favorites')}
-                className={`px-3.5 py-1.5 rounded-full text-xs font-semibold border whitespace-nowrap inline-flex items-center gap-1.5 transition-colors shrink-0 ${
+                className={`px-3.5 py-2 rounded-2xl text-xs font-bold border whitespace-nowrap inline-flex items-center gap-1.5 transition-all shrink-0 active:scale-95 ${
                   isFilterActive('favorites')
-                    ? accent.activePill
-                    : 'bg-white dark:bg-[#16181F] hc-surface text-slate-600 dark:text-slate-300 border-slate-200/80 dark:border-slate-800'
+                    ? `${accent.activePill} shadow-sm`
+                    : 'surface-card hc-surface text-zinc-700 dark:text-zinc-200'
                 }`}
               >
-                <Star className="w-3 h-3" strokeWidth={2} />
+                <Star
+                  className={`w-3.5 h-3.5 ${
+                    isFilterActive('favorites') ? 'fill-current' : 'text-amber-500 fill-amber-400/30'
+                  }`}
+                  strokeWidth={2}
+                />
                 Favoris
               </button>
             )}
@@ -837,16 +872,18 @@ export function App() {
                     key={folder.id}
                     type="button"
                     onClick={() => handleSelectFilter({ type: 'folder', folderId: folder.id })}
-                    className={`px-3.5 py-1.5 rounded-full text-xs font-semibold border whitespace-nowrap inline-flex items-center gap-1.5 transition-colors shrink-0 ${
+                    className={`px-3.5 py-2 rounded-2xl text-xs font-bold border whitespace-nowrap inline-flex items-center gap-1.5 transition-all shrink-0 active:scale-95 ${
                       active
-                        ? accent.activePill
-                        : 'bg-white dark:bg-[#16181F] hc-surface text-slate-600 dark:text-slate-300 border-slate-200/80 dark:border-slate-800'
+                        ? `${accent.activePill} shadow-sm`
+                        : 'surface-card hc-surface text-zinc-700 dark:text-zinc-200'
                     }`}
                   >
                     <span
-                      className="w-2 h-2 rounded-full shrink-0"
-                      style={{ backgroundColor: active ? 'currentColor' : folder.color }}
-                    />
+                      className="flex items-center justify-center shrink-0"
+                      style={{ color: active ? 'currentColor' : folder.color }}
+                    >
+                      <FolderIcon icon={folder.icon} className="w-3.5 h-3.5" />
+                    </span>
                     {folder.name}
                   </button>
                 );
@@ -856,25 +893,25 @@ export function App() {
       </header>
 
       {/* Portefeuille */}
-      <main className="relative z-10 flex-1 max-w-3xl w-full mx-auto px-5 pt-2 pb-28 space-y-5">
+      <main className="relative z-10 flex-1 max-w-3xl w-full mx-auto px-5 pt-2 pb-32 space-y-5">
         {/* Bandeau discret d'expiration proche */}
         {expiringSoonCards.length > 0 && !selectionMode && !searchQuery.trim() && (
           <button
             type="button"
             onClick={() => handleOpenCardCheckout(expiringSoonCards[0])}
-            className="w-full p-3 rounded-2xl bg-amber-50 dark:bg-amber-950/35 border border-amber-200 dark:border-amber-800/60 flex items-center justify-between gap-3 text-left active:scale-[0.99] transition-transform"
+            className="w-full p-3.5 rounded-[20px] bg-amber-50 dark:bg-amber-950/35 border border-amber-300/70 dark:border-amber-800/60 flex items-center justify-between gap-3 text-left shadow-sm active:scale-[0.99] transition-transform"
           >
             <div className="min-w-0">
-              <p className="text-xs font-bold text-amber-800 dark:text-amber-200 truncate">
+              <p className="text-xs font-bold text-amber-900 dark:text-amber-200 truncate">
                 {expiringSoonCards.length === 1
                   ? `${expiringSoonCards[0].customName || expiringSoonCards[0].brandName} arrive à expiration`
                   : `${expiringSoonCards.length} cartes arrivent à expiration`}
               </p>
-              <p className="text-[11px] text-amber-700/90 dark:text-amber-300/80 truncate">
+              <p className="text-[11px] text-amber-700 dark:text-amber-300/80 truncate mt-0.5">
                 Appuyez pour vérifier ou utiliser le solde
               </p>
             </div>
-            <span className="px-2.5 py-1 rounded-lg bg-amber-500 text-white text-[11px] font-bold shrink-0">
+            <span className="px-3 py-1.5 rounded-xl bg-amber-500 text-white text-[11px] font-bold shrink-0 shadow-sm">
               Voir
             </span>
           </button>
@@ -888,11 +925,11 @@ export function App() {
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, height: 0 }}
               transition={{ duration: 0.18 }}
-              className="space-y-2"
+              className="space-y-2.5"
             >
-              <div className="flex items-center gap-2 px-0.5">
-                <Clock className="w-3.5 h-3.5 text-slate-400 hc-muted" strokeWidth={2} />
-                <h2 className="text-xs font-bold uppercase tracking-wider text-slate-400 hc-muted">
+              <div className="flex items-center gap-1.5 px-1">
+                <Clock className="w-3.5 h-3.5 text-zinc-400 hc-muted" strokeWidth={2.2} />
+                <h2 className="text-[11px] font-bold uppercase tracking-wider text-zinc-500 dark:text-zinc-400 hc-muted">
                   Récemment ouvertes
                 </h2>
               </div>
@@ -906,18 +943,25 @@ export function App() {
                     key={`recent-${card.id}`}
                     type="button"
                     onClick={() => handleOpenCardCheckout(card)}
-                    className="flex-1 min-w-[120px] p-3 rounded-2xl bg-white dark:bg-[#16181F] hc-surface border border-slate-200/80 dark:border-slate-800/80 shadow-sm flex items-center gap-2.5 text-left transition-transform duration-150 active:scale-[0.97]"
+                    className="relative flex-1 min-w-[140px] p-3 rounded-[20px] surface-card hc-surface flex items-center gap-2.5 text-left overflow-hidden transition-transform duration-150 active:scale-[0.97]"
                   >
+                    <span
+                      aria-hidden="true"
+                      className="absolute inset-x-0 top-0 h-1"
+                      style={{
+                        background: `linear-gradient(90deg, ${card.primaryColor}, ${card.secondaryColor})`,
+                      }}
+                    />
                     <BrandLogo brandName={card.brandName} domain={card.domain} size="sm" />
                     <div className="min-w-0 flex-1">
-                      <p className="text-xs sm:text-sm font-bold text-slate-900 dark:text-white truncate">
+                      <p className="text-xs sm:text-sm font-bold text-zinc-900 dark:text-white truncate">
                         {card.customName || card.brandName}
                       </p>
-                      <span
-                        className="inline-block mt-1 w-6 h-1 rounded-full"
-                        style={{ backgroundColor: card.primaryColor }}
-                      />
+                      <p className="text-[10px] font-medium text-zinc-400 dark:text-zinc-500 truncate">
+                        Ouvrir
+                      </p>
                     </div>
+                    <ChevronRight className="w-3.5 h-3.5 text-zinc-400 shrink-0" strokeWidth={2.2} />
                   </button>
                 ))}
               </div>
@@ -931,19 +975,26 @@ export function App() {
             initial={{ opacity: 0, y: 10 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.2 }}
-            className="mt-6 p-8 rounded-3xl bg-white dark:bg-[#16181F] hc-surface border border-slate-200/80 dark:border-slate-800/80 text-center shadow-sm"
+            className="mt-6 p-8 rounded-[28px] surface-card hc-surface text-center"
           >
-            <div className="w-14 h-14 mx-auto mb-4 rounded-2xl bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 flex items-center justify-center">
-              <CreditCard className="w-7 h-7" strokeWidth={1.75} />
+            {/* Éventail tactile de cartes */}
+            <div className="relative w-28 h-20 mx-auto mb-5" aria-hidden="true">
+              <div className="absolute left-2 top-2 w-20 h-13 rounded-2xl bg-amber-500/20 dark:bg-amber-400/20 border border-amber-500/25 -rotate-12" />
+              <div className="absolute right-2 top-2 w-20 h-13 rounded-2xl bg-emerald-500/20 dark:bg-emerald-400/20 border border-emerald-500/25 rotate-12" />
+              <div
+                className={`absolute inset-x-3 top-3 h-14 rounded-2xl shadow-md flex items-center justify-center ${accent.primaryBtn}`}
+              >
+                <CreditCard className="w-6 h-6" fill="currentColor" fillOpacity={0.18} strokeWidth={2} />
+              </div>
             </div>
 
-            <h2 className="text-lg font-bold text-slate-900 dark:text-white">
+            <h2 className="text-lg font-extrabold text-zinc-900 dark:text-white">
               {searchQuery ? 'Aucun résultat' : 'Aucune carte ici'}
             </h2>
-            <p className="text-sm text-slate-500 dark:text-slate-400 hc-muted mt-1 max-w-xs mx-auto leading-relaxed">
+            <p className="text-sm text-zinc-500 dark:text-zinc-400 hc-muted mt-1 max-w-xs mx-auto leading-relaxed">
               {searchQuery
                 ? 'Essayez un autre nom de magasin ou un numéro.'
-                : 'Ajoutez une carte pour l’afficher rapidement en caisse.'}
+                : 'Ajoutez votre première carte de fidélité pour l’avoir sous la main en caisse.'}
             </p>
             {!searchQuery && (
               <button
@@ -952,18 +1003,18 @@ export function App() {
                   setEditingCard(null);
                   setAddModalOpen(true);
                 }}
-                className={`mt-5 inline-flex items-center gap-2 px-6 py-3.5 rounded-2xl font-bold text-sm shadow-sm active:scale-95 transition-transform ${accent.primaryBtn}`}
+                className={`mt-5 inline-flex items-center gap-2 px-6 py-3.5 rounded-2xl font-bold text-sm shadow-md active:scale-95 transition-transform ${accent.primaryBtn}`}
               >
-                <Plus className="w-4 h-4" strokeWidth={2.2} />
+                <Plus className="w-4 h-4" strokeWidth={2.4} />
                 Ajouter une carte
               </button>
             )}
           </motion.div>
         ) : (
           <section className="space-y-3">
-            <div className="flex items-center justify-between gap-2 px-0.5">
-              <h2 className="text-xs font-bold uppercase tracking-wider text-slate-400 hc-muted">
-                {recentCards.length > 0 ? 'Toutes les cartes' : 'Cartes'}
+            <div className="flex items-center justify-between gap-2 px-1">
+              <h2 className="text-[11px] font-bold uppercase tracking-wider text-zinc-500 dark:text-zinc-400 hc-muted">
+                {recentCards.length > 0 ? 'Toutes les cartes' : 'Vos cartes'}
               </h2>
 
               {!selectionMode && (
@@ -971,7 +1022,7 @@ export function App() {
                   <button
                     type="button"
                     onClick={handleCycleLayoutMode}
-                    className="w-8 h-7 rounded-lg bg-white dark:bg-[#16181F] hc-surface border border-slate-200/80 dark:border-slate-800/80 text-slate-600 dark:text-slate-300 flex items-center justify-center active:scale-95 transition-transform"
+                    className="w-8 h-8 rounded-xl surface-card hc-surface text-zinc-600 dark:text-zinc-300 flex items-center justify-center active:scale-95 transition-transform"
                     aria-label="Changer la disposition des cartes"
                     title="Disposition (Cartes / Grille / Liste)"
                   >
@@ -988,9 +1039,9 @@ export function App() {
                     <button
                       type="button"
                       onClick={handleCycleSortMode}
-                      className="inline-flex items-center gap-1 px-2.5 h-7 rounded-lg bg-white dark:bg-[#16181F] hc-surface border border-slate-200/80 dark:border-slate-800/80 text-[11px] font-semibold text-slate-600 dark:text-slate-300 active:scale-95 transition-transform"
+                      className="inline-flex items-center gap-1 px-2.5 h-8 rounded-xl surface-card hc-surface text-[11px] font-bold text-zinc-600 dark:text-zinc-300 active:scale-95 transition-transform"
                     >
-                      <ArrowUpDown className="w-3 h-3" strokeWidth={2} />
+                      <ArrowUpDown className="w-3 h-3" strokeWidth={2.2} />
                       {SORT_LABELS[settings.sortMode || 'default']}
                     </button>
                   )}
@@ -1034,98 +1085,102 @@ export function App() {
         )}
       </main>
 
-      {/* Barre inférieure pleine largeur */}
-      <div className="fixed bottom-0 inset-x-0 z-30 bg-white/95 dark:bg-[#12141A]/95 hc-surface backdrop-blur-md border-t border-slate-200/80 dark:border-slate-800/80 shadow-sheet safe-bottom">
-        {selectionMode ? (
-          <div className="max-w-3xl mx-auto px-3.5 pt-2.5 pb-1 flex items-center gap-2">
-            <button
-              type="button"
-              onClick={() => {
-                setSelectedCardIds([]);
-                setConfirmBulkDelete(false);
-              }}
-              className="h-12 px-3.5 rounded-2xl bg-[#F7F8FA] dark:bg-[#1B1E27] border border-slate-200/80 dark:border-slate-800 text-slate-700 dark:text-slate-200 text-xs font-bold flex items-center gap-1.5 shrink-0 active:scale-95 transition-transform"
-            >
-              <X className="w-4 h-4" strokeWidth={2} />
-              Annuler
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setBulkCategoryOpen(true)}
-              className={`flex-1 h-12 px-3 rounded-2xl text-xs sm:text-sm font-bold flex items-center justify-center gap-1.5 active:scale-95 transition-transform ${accent.primaryBtn}`}
-            >
-              <FolderPlus className="w-4 h-4" strokeWidth={2} />
-              Catégories
-            </button>
-
-            <button
-              type="button"
-              onClick={handleBulkDelete}
-              className={`h-12 px-4 rounded-2xl text-xs sm:text-sm font-bold flex items-center justify-center gap-1.5 shrink-0 active:scale-95 transition-colors ${
-                confirmBulkDelete
-                  ? 'bg-rose-600 text-white'
-                  : 'bg-rose-50 dark:bg-rose-950/50 text-rose-600 dark:text-rose-400 border border-rose-200 dark:border-rose-800/60'
-              }`}
-            >
-              <Trash2 className="w-4 h-4" strokeWidth={2} />
-              {confirmBulkDelete
-                ? `Confirmer (${selectedCardIds.length})`
-                : `Supprimer (${selectedCardIds.length})`}
-            </button>
-          </div>
-        ) : (
-          <div className="max-w-3xl mx-auto px-3.5 pt-2.5 pb-1 flex items-center gap-2">
-            <button
-              type="button"
-              onClick={() => {
-                HapticService.tap(settings.hapticIntensity);
-                setDrawerOpen(true);
-              }}
-              className="w-12 h-12 rounded-2xl bg-[#F7F8FA] dark:bg-[#1B1E27] border border-slate-200/80 dark:border-slate-800 flex items-center justify-center text-slate-800 dark:text-slate-100 shrink-0 active:scale-95 transition-transform"
-              aria-label="Ouvrir le menu et les catégories"
-            >
-              <Menu className="w-5 h-5" strokeWidth={1.9} />
-            </button>
-
-            <div className="relative flex-1 min-w-0">
-              <Search
-                className="w-4 h-4 text-slate-400 hc-muted absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"
-                strokeWidth={1.9}
-              />
-              <input
-                type="search"
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Rechercher..."
-                className={`w-full h-12 pl-10 pr-9 rounded-2xl bg-[#F7F8FA] dark:bg-[#1B1E27] border border-slate-200/80 dark:border-slate-800 text-sm font-semibold text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:ring-2 ${accent.ring}`}
-              />
-              {searchQuery && (
+      {/* Dock inférieur flottant pleine largeur */}
+      <div className="fixed bottom-0 inset-x-0 z-30 pointer-events-none safe-bottom">
+        <div className="max-w-3xl mx-auto px-3 pb-2 pt-1">
+          <div className="pointer-events-auto rounded-[24px] dock-surface hc-surface backdrop-blur-xl p-2">
+            {selectionMode ? (
+              <div className="flex items-center gap-2">
                 <button
                   type="button"
-                  onClick={() => setSearchQuery('')}
-                  className="w-7 h-7 rounded-full bg-slate-200/80 dark:bg-slate-700 flex items-center justify-center absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-600 dark:text-slate-200"
-                  aria-label="Effacer la recherche"
+                  onClick={() => {
+                    setSelectedCardIds([]);
+                    setConfirmBulkDelete(false);
+                  }}
+                  className="h-11 px-3.5 rounded-[16px] bg-[#F3F1EC] dark:bg-[#111113] text-zinc-700 dark:text-zinc-200 text-xs font-bold flex items-center gap-1.5 shrink-0 active:scale-95 transition-transform"
                 >
-                  <X className="w-3.5 h-3.5" strokeWidth={2} />
+                  <X className="w-4 h-4" strokeWidth={2.2} />
+                  Annuler
                 </button>
-              )}
-            </div>
 
-            <button
-              type="button"
-              onClick={() => {
-                HapticService.tap(settings.hapticIntensity);
-                setEditingCard(null);
-                setAddModalOpen(true);
-              }}
-              className={`h-12 px-4 sm:px-5 rounded-2xl font-bold text-sm shadow-sm flex items-center justify-center gap-1.5 shrink-0 active:scale-95 transition-transform ${accent.primaryBtn}`}
-            >
-              <Plus className="w-4 h-4" strokeWidth={2.25} />
-              <span>Ajouter</span>
-            </button>
+                <button
+                  type="button"
+                  onClick={() => setBulkCategoryOpen(true)}
+                  className={`flex-1 h-11 px-3 rounded-[16px] text-xs sm:text-sm font-bold flex items-center justify-center gap-1.5 shadow-sm active:scale-95 transition-transform ${accent.primaryBtn}`}
+                >
+                  <FolderPlus className="w-4 h-4" strokeWidth={2} />
+                  Catégories
+                </button>
+
+                <button
+                  type="button"
+                  onClick={handleBulkDelete}
+                  className={`h-11 px-3.5 rounded-[16px] text-xs sm:text-sm font-bold flex items-center justify-center gap-1.5 shrink-0 active:scale-95 transition-colors ${
+                    confirmBulkDelete
+                      ? 'bg-rose-600 text-white shadow-sm'
+                      : 'bg-rose-50 dark:bg-rose-950/50 text-rose-600 dark:text-rose-400 border border-rose-200/80 dark:border-rose-800/60'
+                  }`}
+                >
+                  <Trash2 className="w-4 h-4" strokeWidth={2} />
+                  {confirmBulkDelete
+                    ? `Valider (${selectedCardIds.length})`
+                    : `Suppr. (${selectedCardIds.length})`}
+                </button>
+              </div>
+            ) : (
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    HapticService.tap(settings.hapticIntensity);
+                    setDrawerOpen(true);
+                  }}
+                  className="w-11 h-11 rounded-[16px] bg-[#F3F1EC] dark:bg-[#111113] flex items-center justify-center text-zinc-800 dark:text-zinc-100 shrink-0 active:scale-95 transition-transform"
+                  aria-label="Ouvrir le menu et les catégories"
+                >
+                  <Menu className="w-5 h-5" strokeWidth={2} />
+                </button>
+
+                <div className="relative flex-1 min-w-0">
+                  <Search
+                    className="w-4 h-4 text-zinc-400 hc-muted absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"
+                    strokeWidth={2}
+                  />
+                  <input
+                    type="search"
+                    value={searchQuery}
+                    onChange={(e) => setSearchQuery(e.target.value)}
+                    placeholder="Rechercher..."
+                    className={`w-full h-11 pl-10 pr-8 rounded-[16px] bg-[#F3F1EC] dark:bg-[#111113] text-sm font-semibold text-zinc-900 dark:text-white placeholder:text-zinc-400 focus:outline-none focus:ring-2 ${accent.ring}`}
+                  />
+                  {searchQuery && (
+                    <button
+                      type="button"
+                      onClick={() => setSearchQuery('')}
+                      className="w-6 h-6 rounded-full bg-zinc-300/80 dark:bg-zinc-700 flex items-center justify-center absolute right-2.5 top-1/2 -translate-y-1/2 text-zinc-700 dark:text-zinc-200"
+                      aria-label="Effacer la recherche"
+                    >
+                      <X className="w-3.5 h-3.5" strokeWidth={2.2} />
+                    </button>
+                  )}
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    HapticService.tap(settings.hapticIntensity);
+                    setEditingCard(null);
+                    setAddModalOpen(true);
+                  }}
+                  className={`h-11 px-4 sm:px-5 rounded-[16px] font-bold text-sm shadow-sm flex items-center justify-center gap-1.5 shrink-0 active:scale-95 transition-transform ${accent.primaryBtn}`}
+                >
+                  <Plus className="w-4 h-4" strokeWidth={2.4} />
+                  <span>Ajouter</span>
+                </button>
+              </div>
+            )}
           </div>
-        )}
+        </div>
       </div>
 
       {/* Tiroir de navigation gauche */}

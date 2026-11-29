@@ -16,6 +16,7 @@ import {
   RefreshCw,
   RotateCw,
   Shield,
+  SlidersHorizontal,
   Smartphone,
   Star,
   Sun,
@@ -44,6 +45,7 @@ import { StorageService } from '../services/StorageService';
 import { AvailableUpdate, UpdateService } from '../services/UpdateService';
 import { SecurityLockModal } from './SecurityLockModal';
 import { BrandLogo } from './BrandLogo';
+import { ToggleSwitch } from './ToggleSwitch';
 
 interface SettingsModalProps {
   settings: AppSettings;
@@ -55,6 +57,12 @@ interface SettingsModalProps {
   onDataImported: () => Promise<void>;
   onClose: () => void;
 }
+
+const IconBadge: React.FC<{ bg: string; children: React.ReactNode }> = ({ bg, children }) => (
+  <span className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${bg}`}>
+    {children}
+  </span>
+);
 
 export const SettingsModal: React.FC<SettingsModalProps> = ({
   settings,
@@ -106,8 +114,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
         return;
       }
       setUpdateStatus({
-        message:
-          'Vérification directe impossible (dépôt GitHub privé ou aucune Release publique). Passez le dépôt en Public ou ouvrez les Releases GitHub ci-dessous.',
+        message: 'Vérification directe indisponible. Ouvrez GitHub Releases ci-dessous.',
         downloadUrl: `https://github.com/${GITHUB_REPO}/releases`,
       });
     } finally {
@@ -176,46 +183,55 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
       exit={{ opacity: 0 }}
-      className="fixed inset-0 z-50 bg-black/50 backdrop-blur-sm flex items-end sm:items-center justify-center"
+      className="fixed inset-0 z-50 bg-black/55 backdrop-blur-sm flex items-end sm:items-center justify-center"
     >
       <motion.div
         initial={{ y: '100%' }}
         animate={{ y: 0 }}
         exit={{ y: '100%' }}
         transition={{ type: 'spring', damping: 30, stiffness: 320 }}
-        className="w-full sm:max-w-xl h-[92dvh] sm:h-auto sm:max-h-[90dvh] bg-[#F7F8FA] dark:bg-[#0D0E12] rounded-t-3xl sm:rounded-3xl shadow-2xl flex flex-col overflow-hidden safe-bottom"
+        className="w-full sm:max-w-xl h-[92dvh] sm:h-auto sm:max-h-[90dvh] bg-[#F3F1EC] dark:bg-[#111113] rounded-t-[28px] sm:rounded-[28px] shadow-2xl flex flex-col overflow-hidden safe-bottom"
       >
-        <div className="px-5 pt-5 pb-3.5 bg-white dark:bg-[#16181F] border-b border-slate-200/80 dark:border-slate-800/80 flex items-center justify-between">
-          <h2 className="text-lg font-bold text-slate-900 dark:text-white">Paramètres</h2>
+        <div className="px-5 pt-5 pb-3.5 bg-white dark:bg-[#1B1C20] border-b border-zinc-200/70 dark:border-zinc-800/80 flex items-center justify-between">
+          <div className="flex items-center gap-3">
+            <IconBadge bg="bg-zinc-100 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-200">
+              <SlidersHorizontal className="w-4 h-4" strokeWidth={2} />
+            </IconBadge>
+            <h2 className="text-lg font-extrabold tracking-tight text-zinc-900 dark:text-white">
+              Paramètres
+            </h2>
+          </div>
           <button
             type="button"
             onClick={onClose}
-            className="w-9 h-9 rounded-full bg-slate-100 dark:bg-slate-800 flex items-center justify-center text-slate-500"
+            className="w-9 h-9 rounded-full bg-zinc-100 dark:bg-zinc-800 flex items-center justify-center text-zinc-500 active:scale-95 transition-transform"
             aria-label="Fermer"
           >
-            <X className="w-4 h-4" strokeWidth={1.75} />
+            <X className="w-4 h-4" strokeWidth={2} />
           </button>
         </div>
 
-        <div className="flex-1 overflow-y-auto p-5 space-y-6">
+        <div className="flex-1 overflow-y-auto p-4 sm:p-5 space-y-6">
           {feedback && (
             <div className="p-3.5 rounded-2xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 text-emerald-700 dark:text-emerald-300 text-sm font-semibold flex items-center gap-2">
-              <CheckCircle2 className="w-4 h-4 shrink-0" strokeWidth={1.75} />
+              <CheckCircle2 className="w-4 h-4 shrink-0" strokeWidth={2} />
               {feedback}
             </div>
           )}
 
           {/* Personnalisation */}
-          <section className="space-y-2.5">
-            <h3 className="text-xs font-bold uppercase tracking-wider text-slate-400 hc-muted px-1">
+          <section className="space-y-2">
+            <h3 className="text-[11px] font-bold uppercase tracking-wider text-zinc-500 dark:text-zinc-400 hc-muted px-1.5">
               Personnalisation
             </h3>
 
-            <div className="rounded-2xl bg-white dark:bg-[#16181F] hc-surface border border-slate-200/80 dark:border-slate-800/80 divide-y divide-slate-200/70 dark:divide-slate-800/70">
-              <div className="p-4 space-y-2">
-                <label className="flex items-center gap-2 text-sm font-semibold text-slate-900 dark:text-white">
-                  <User className="w-4 h-4 text-slate-500 hc-muted" strokeWidth={1.75} />
-                  Prénom affiché à l’accueil (optionnel)
+            <div className="rounded-[22px] surface-card hc-surface divide-y divide-zinc-200/70 dark:divide-zinc-800/80">
+              <div className="p-4 space-y-2.5">
+                <label className="flex items-center gap-3 text-sm font-bold text-zinc-900 dark:text-white">
+                  <IconBadge bg="bg-blue-500/12 text-blue-600 dark:text-blue-400">
+                    <User className="w-4 h-4" fill="currentColor" fillOpacity={0.18} strokeWidth={2} />
+                  </IconBadge>
+                  Prénom à l’accueil (optionnel)
                 </label>
                 <input
                   type="text"
@@ -223,13 +239,15 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   onChange={(e) => onUpdateSettings({ ...settings, userName: e.target.value })}
                   placeholder="Ex: Papa, Louis..."
                   maxLength={24}
-                  className="w-full px-3.5 py-2.5 rounded-xl bg-[#F7F8FA] dark:bg-[#0D0E12] border border-slate-200 dark:border-slate-800 text-sm font-semibold text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500"
+                  className="w-full px-3.5 py-2.5 rounded-xl bg-[#F3F1EC] dark:bg-[#111113] border border-zinc-200/80 dark:border-zinc-800 text-sm font-semibold text-zinc-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500"
                 />
               </div>
 
-              <div className="p-4 space-y-2.5">
-                <div className="flex items-center gap-2 text-sm font-semibold text-slate-900 dark:text-white">
-                  <Palette className="w-4 h-4 text-slate-500 hc-muted" strokeWidth={1.75} />
+              <div className="p-4 space-y-3">
+                <div className="flex items-center gap-3 text-sm font-bold text-zinc-900 dark:text-white">
+                  <IconBadge bg="bg-rose-500/12 text-rose-600 dark:text-rose-400">
+                    <Palette className="w-4 h-4" fill="currentColor" fillOpacity={0.18} strokeWidth={2} />
+                  </IconBadge>
                   Couleur d’accent
                 </div>
                 <div className="grid grid-cols-3 sm:grid-cols-6 gap-2">
@@ -240,14 +258,14 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                         key={pal.id}
                         type="button"
                         onClick={() => onUpdateSettings({ ...settings, accentColor: pal.id })}
-                        className={`py-2 px-2 rounded-xl text-xs font-semibold flex items-center justify-center gap-1.5 border transition-colors ${
+                        className={`py-2 px-2 rounded-xl text-xs font-semibold flex items-center justify-center gap-1.5 border transition-all active:scale-95 ${
                           selected
-                            ? `${accent.primaryBtn} border-transparent`
-                            : 'bg-[#F7F8FA] dark:bg-[#0D0E12] text-slate-700 dark:text-slate-300 border-slate-200/70 dark:border-slate-800'
+                            ? `${accent.primaryBtn} border-transparent shadow-sm`
+                            : 'bg-[#F3F1EC] dark:bg-[#111113] text-zinc-700 dark:text-zinc-300 border-zinc-200/70 dark:border-zinc-800'
                         }`}
                       >
                         <span
-                          className="w-3 h-3 rounded-full shrink-0 border border-white/50"
+                          className="w-3 h-3 rounded-full shrink-0 border border-white/60"
                           style={{ backgroundColor: pal.swatch }}
                         />
                         <span>{pal.label}</span>
@@ -257,9 +275,11 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 </div>
               </div>
 
-              <div className="p-4 space-y-2.5">
-                <div className="flex items-center gap-2 text-sm font-semibold text-slate-900 dark:text-white">
-                  <LayoutGrid className="w-4 h-4 text-slate-500 hc-muted" strokeWidth={1.75} />
+              <div className="p-4 space-y-3">
+                <div className="flex items-center gap-3 text-sm font-bold text-zinc-900 dark:text-white">
+                  <IconBadge bg="bg-indigo-500/12 text-indigo-600 dark:text-indigo-400">
+                    <LayoutGrid className="w-4 h-4" fill="currentColor" fillOpacity={0.18} strokeWidth={2} />
+                  </IconBadge>
                   Affichage des cartes
                 </div>
                 <div className="grid grid-cols-3 gap-2">
@@ -274,10 +294,10 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                       key={mode.id}
                       type="button"
                       onClick={() => onUpdateSettings({ ...settings, cardLayout: mode.id })}
-                      className={`py-2.5 rounded-xl text-xs font-semibold transition-colors ${
+                      className={`py-2.5 rounded-xl text-xs font-bold transition-all active:scale-95 ${
                         (settings.cardLayout || 'cards') === mode.id
-                          ? accent.primaryBtn
-                          : 'bg-[#F7F8FA] dark:bg-[#0D0E12] text-slate-600 dark:text-slate-300 border border-slate-200/70 dark:border-slate-800'
+                          ? `${accent.primaryBtn} shadow-sm`
+                          : 'bg-[#F3F1EC] dark:bg-[#111113] text-zinc-600 dark:text-zinc-300 border border-zinc-200/70 dark:border-zinc-800'
                       }`}
                     >
                       {mode.label}
@@ -286,137 +306,148 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 </div>
               </div>
 
-              <label className="flex items-center justify-between p-4 cursor-pointer">
-                <span className="pr-3">
-                  <span className="block font-semibold text-sm text-slate-900 dark:text-white">
+              <div className="flex items-center justify-between p-4 gap-3">
+                <div className="min-w-0">
+                  <span className="block font-bold text-sm text-zinc-900 dark:text-white">
                     Barre des catégories sur l’accueil
                   </span>
-                  <span className="block text-xs text-slate-500 dark:text-slate-400 hc-muted">
-                    Permet de filtrer en un appui sous le titre
+                  <span className="block text-xs text-zinc-500 dark:text-zinc-400 hc-muted">
+                    Filtrer les dossiers en un appui sous le titre
                   </span>
-                </span>
-                <input
-                  type="checkbox"
+                </div>
+                <ToggleSwitch
                   checked={settings.showCategoryBar !== false}
-                  onChange={(e) => toggleSetting('showCategoryBar', e.target.checked)}
-                  className={`w-5 h-5 shrink-0 ${accent.checkbox}`}
+                  onChange={(v) => toggleSetting('showCategoryBar', v)}
+                  accentColor={settings.accentColor}
+                  label="Afficher la barre des catégories"
                 />
-              </label>
+              </div>
             </div>
           </section>
 
-          {/* Thème Clair / Sombre / Système */}
-          <section className="space-y-2.5">
-            <h3 className="text-xs font-bold uppercase tracking-wider text-slate-400 hc-muted px-1">
+          {/* Apparence & Lisibilité */}
+          <section className="space-y-2">
+            <h3 className="text-[11px] font-bold uppercase tracking-wider text-zinc-500 dark:text-zinc-400 hc-muted px-1.5">
               Apparence &amp; Lisibilité
             </h3>
-            <div className="p-4 rounded-2xl bg-white dark:bg-[#16181F] hc-surface border border-slate-200/80 dark:border-slate-800/80 space-y-3">
-              <div className="flex items-center gap-2 text-sm font-semibold text-slate-900 dark:text-white">
-                <Moon className="w-4 h-4 text-slate-500 hc-muted" strokeWidth={1.75} />
-                Thème
-              </div>
-              <div className="grid grid-cols-3 gap-2">
-                {(
-                  [
-                    { id: 'light', label: 'Clair' },
-                    { id: 'dark', label: 'Sombre' },
-                    { id: 'auto', label: 'Système' },
-                  ] as { id: ThemePreference; label: string }[]
-                ).map((item) => (
-                  <button
-                    key={item.id}
-                    type="button"
-                    onClick={() => onUpdateSettings({ ...settings, theme: item.id })}
-                    className={`py-2.5 rounded-xl text-xs font-semibold transition-colors ${
-                      settings.theme === item.id
-                        ? accent.primaryBtn
-                        : 'bg-[#F7F8FA] dark:bg-[#0D0E12] text-slate-600 dark:text-slate-300 border border-slate-200/70 dark:border-slate-800'
-                    }`}
-                  >
-                    {item.label}
-                  </button>
-                ))}
-              </div>
-            </div>
 
-            <div className="rounded-2xl bg-white dark:bg-[#16181F] hc-surface border border-slate-200/80 dark:border-slate-800/80 divide-y divide-slate-200/70 dark:divide-slate-800/70">
-              <label className="flex items-center justify-between p-4 cursor-pointer">
-                <span className="flex items-center gap-3 pr-3">
-                  <Type className="w-4 h-4 text-slate-500 hc-muted shrink-0" strokeWidth={1.75} />
-                  <span>
-                    <span className="block font-semibold text-sm text-slate-900 dark:text-white">
+            <div className="rounded-[22px] surface-card hc-surface divide-y divide-zinc-200/70 dark:divide-zinc-800/80">
+              <div className="p-4 space-y-3">
+                <div className="flex items-center gap-3 text-sm font-bold text-zinc-900 dark:text-white">
+                  <IconBadge bg="bg-zinc-500/12 text-zinc-700 dark:text-zinc-300">
+                    <Moon className="w-4 h-4" fill="currentColor" fillOpacity={0.18} strokeWidth={2} />
+                  </IconBadge>
+                  Thème
+                </div>
+                <div className="grid grid-cols-3 gap-2">
+                  {(
+                    [
+                      { id: 'light', label: 'Clair' },
+                      { id: 'dark', label: 'Sombre' },
+                      { id: 'auto', label: 'Système' },
+                    ] as { id: ThemePreference; label: string }[]
+                  ).map((item) => (
+                    <button
+                      key={item.id}
+                      type="button"
+                      onClick={() => onUpdateSettings({ ...settings, theme: item.id })}
+                      className={`py-2.5 rounded-xl text-xs font-bold transition-all active:scale-95 ${
+                        settings.theme === item.id
+                          ? `${accent.primaryBtn} shadow-sm`
+                          : 'bg-[#F3F1EC] dark:bg-[#111113] text-zinc-600 dark:text-zinc-300 border border-zinc-200/70 dark:border-zinc-800'
+                      }`}
+                    >
+                      {item.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div className="flex items-center justify-between p-4 gap-3">
+                <div className="flex items-center gap-3 min-w-0">
+                  <IconBadge bg="bg-teal-500/12 text-teal-600 dark:text-teal-400">
+                    <Type className="w-4 h-4" strokeWidth={2.2} />
+                  </IconBadge>
+                  <div className="min-w-0">
+                    <span className="block font-bold text-sm text-zinc-900 dark:text-white">
                       Texte agrandi
                     </span>
-                    <span className="block text-xs text-slate-500 dark:text-slate-400 hc-muted">
+                    <span className="block text-xs text-zinc-500 dark:text-zinc-400 hc-muted">
                       Agrandit textes, boutons et numéros
                     </span>
-                  </span>
-                </span>
-                <input
-                  type="checkbox"
+                  </div>
+                </div>
+                <ToggleSwitch
                   checked={settings.largeText}
-                  onChange={(e) => toggleSetting('largeText', e.target.checked)}
-                  className={`w-5 h-5 shrink-0 ${accent.checkbox}`}
+                  onChange={(v) => toggleSetting('largeText', v)}
+                  accentColor={settings.accentColor}
+                  label="Texte agrandi"
                 />
-              </label>
+              </div>
 
-              <label className="flex items-center justify-between p-4 cursor-pointer">
-                <span className="flex items-center gap-3 pr-3">
-                  <Contrast className="w-4 h-4 text-slate-500 hc-muted shrink-0" strokeWidth={1.75} />
-                  <span>
-                    <span className="block font-semibold text-sm text-slate-900 dark:text-white">
+              <div className="flex items-center justify-between p-4 gap-3">
+                <div className="flex items-center gap-3 min-w-0">
+                  <IconBadge bg="bg-zinc-900/10 dark:bg-white/10 text-zinc-800 dark:text-zinc-100">
+                    <Contrast className="w-4 h-4" strokeWidth={2} />
+                  </IconBadge>
+                  <div className="min-w-0">
+                    <span className="block font-bold text-sm text-zinc-900 dark:text-white">
                       Contraste élevé
                     </span>
-                    <span className="block text-xs text-slate-500 dark:text-slate-400 hc-muted">
+                    <span className="block text-xs text-zinc-500 dark:text-zinc-400 hc-muted">
                       Contours plus nets et contraste renforcé
                     </span>
-                  </span>
-                </span>
-                <input
-                  type="checkbox"
+                  </div>
+                </div>
+                <ToggleSwitch
                   checked={settings.highContrast}
-                  onChange={(e) => toggleSetting('highContrast', e.target.checked)}
-                  className={`w-5 h-5 shrink-0 ${accent.checkbox}`}
+                  onChange={(v) => toggleSetting('highContrast', v)}
+                  accentColor={settings.accentColor}
+                  label="Contraste élevé"
                 />
-              </label>
+              </div>
             </div>
           </section>
 
           {/* Mode Caisse & Orientation */}
-          <section className="space-y-2.5">
-            <h3 className="text-xs font-bold uppercase tracking-wider text-slate-400 hc-muted px-1">
+          <section className="space-y-2">
+            <h3 className="text-[11px] font-bold uppercase tracking-wider text-zinc-500 dark:text-zinc-400 hc-muted px-1.5">
               Mode Caisse &amp; Orientation
             </h3>
-            <div className="rounded-2xl bg-white dark:bg-[#16181F] hc-surface border border-slate-200/80 dark:border-slate-800/80 divide-y divide-slate-200/70 dark:divide-slate-800/70">
-              <label className="flex items-center justify-between p-4 cursor-pointer">
-                <span className="flex items-center gap-3 pr-3">
-                  <Sun className="w-4 h-4 text-slate-500 hc-muted shrink-0" strokeWidth={1.75} />
-                  <span>
-                    <span className="block font-semibold text-sm text-slate-900 dark:text-white">
-                      Luminosité à 100 % automatique
+            <div className="rounded-[22px] surface-card hc-surface divide-y divide-zinc-200/70 dark:divide-zinc-800/80">
+              <div className="flex items-center justify-between p-4 gap-3">
+                <div className="flex items-center gap-3 min-w-0">
+                  <IconBadge bg="bg-amber-500/15 text-amber-600 dark:text-amber-400">
+                    <Sun className="w-4 h-4" fill="currentColor" fillOpacity={0.2} strokeWidth={2} />
+                  </IconBadge>
+                  <div className="min-w-0">
+                    <span className="block font-bold text-sm text-zinc-900 dark:text-white">
+                      Luminosité 100 % automatique
                     </span>
-                    <span className="block text-xs text-slate-500 dark:text-slate-400 hc-muted">
+                    <span className="block text-xs text-zinc-500 dark:text-zinc-400 hc-muted">
                       Restaure le niveau d’origine à la fermeture
                     </span>
-                  </span>
-                </span>
-                <input
-                  type="checkbox"
+                  </div>
+                </div>
+                <ToggleSwitch
                   checked={settings.autoMaxBrightness}
-                  onChange={(e) => toggleSetting('autoMaxBrightness', e.target.checked)}
-                  className={`w-5 h-5 shrink-0 ${accent.checkbox}`}
+                  onChange={(v) => toggleSetting('autoMaxBrightness', v)}
+                  accentColor={settings.accentColor}
+                  label="Luminosité 100 %"
                 />
-              </label>
+              </div>
 
-              <div className="p-4 space-y-2.5">
-                <div className="flex items-start gap-3">
-                  <RotateCw className="w-4 h-4 text-slate-500 hc-muted shrink-0 mt-0.5" strokeWidth={1.75} />
+              <div className="p-4 space-y-3">
+                <div className="flex items-center gap-3">
+                  <IconBadge bg="bg-sky-500/15 text-sky-600 dark:text-sky-400">
+                    <RotateCw className="w-4 h-4" strokeWidth={2} />
+                  </IconBadge>
                   <div>
-                    <span className="block font-semibold text-sm text-slate-900 dark:text-white">
-                      Orientation par défaut à l’ouverture d’une carte
+                    <span className="block font-bold text-sm text-zinc-900 dark:text-white">
+                      Orientation à l’ouverture d’une carte
                     </span>
-                    <span className="block text-xs text-slate-500 dark:text-slate-400 hc-muted">
-                      Modifiable à tout moment d’un appui dans la carte affichée
+                    <span className="block text-xs text-zinc-500 dark:text-zinc-400 hc-muted">
+                      Modifiable en un appui dans la carte affichée
                     </span>
                   </div>
                 </div>
@@ -437,10 +468,10 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                           autoLandscape: opt.id === 'landscape',
                         })
                       }
-                      className={`py-2.5 px-3 rounded-xl text-xs font-semibold transition-colors ${
+                      className={`py-2.5 px-3 rounded-xl text-xs font-bold transition-all active:scale-95 ${
                         (settings.defaultCheckoutOrientation || 'landscape') === opt.id
-                          ? accent.primaryBtn
-                          : 'bg-[#F7F8FA] dark:bg-[#0D0E12] text-slate-600 dark:text-slate-300 border border-slate-200/70 dark:border-slate-800'
+                          ? `${accent.primaryBtn} shadow-sm`
+                          : 'bg-[#F3F1EC] dark:bg-[#111113] text-zinc-600 dark:text-zinc-300 border border-zinc-200/70 dark:border-zinc-800'
                       }`}
                     >
                       {opt.label}
@@ -449,55 +480,61 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 </div>
               </div>
 
-              <label className="flex items-center justify-between p-4 cursor-pointer">
-                <span className="flex items-center gap-3 pr-3">
-                  <Smartphone className="w-4 h-4 text-slate-500 hc-muted shrink-0" strokeWidth={1.75} />
-                  <span>
-                    <span className="block font-semibold text-sm text-slate-900 dark:text-white">
-                      Bloquer toute l’application en Paysage
+              <div className="flex items-center justify-between p-4 gap-3">
+                <div className="flex items-center gap-3 min-w-0">
+                  <IconBadge bg="bg-blue-500/12 text-blue-600 dark:text-blue-400">
+                    <Smartphone className="w-4 h-4" strokeWidth={2} />
+                  </IconBadge>
+                  <div className="min-w-0">
+                    <span className="block font-bold text-sm text-zinc-900 dark:text-white">
+                      Bloquer toute l’app en Paysage
                     </span>
-                    <span className="block text-xs text-slate-500 dark:text-slate-400 hc-muted">
-                      Maintient tout le portefeuille à l’horizontale
+                    <span className="block text-xs text-zinc-500 dark:text-zinc-400 hc-muted">
+                      Maintient l’écran entier à l’horizontale
                     </span>
-                  </span>
-                </span>
-                <input
-                  type="checkbox"
+                  </div>
+                </div>
+                <ToggleSwitch
                   checked={settings.lockAppLandscape}
-                  onChange={(e) => toggleSetting('lockAppLandscape', e.target.checked)}
-                  className={`w-5 h-5 shrink-0 ${accent.checkbox}`}
+                  onChange={(v) => toggleSetting('lockAppLandscape', v)}
+                  accentColor={settings.accentColor}
+                  label="Bloquer toute l'application en Paysage"
                 />
-              </label>
+              </div>
 
-              <label className="flex items-center justify-between p-4 cursor-pointer">
-                <span className="flex items-center gap-3 pr-3">
-                  <Zap className="w-4 h-4 text-slate-500 hc-muted shrink-0" strokeWidth={1.75} />
-                  <span>
-                    <span className="block font-semibold text-sm text-slate-900 dark:text-white">
+              <div className="flex items-center justify-between p-4 gap-3">
+                <div className="flex items-center gap-3 min-w-0">
+                  <IconBadge bg="bg-emerald-500/15 text-emerald-600 dark:text-emerald-400">
+                    <Zap className="w-4 h-4" fill="currentColor" fillOpacity={0.2} strokeWidth={2} />
+                  </IconBadge>
+                  <div className="min-w-0">
+                    <span className="block font-bold text-sm text-zinc-900 dark:text-white">
                       Empêcher la mise en veille
                     </span>
-                    <span className="block text-xs text-slate-500 dark:text-slate-400 hc-muted">
+                    <span className="block text-xs text-zinc-500 dark:text-zinc-400 hc-muted">
                       Garde l’écran allumé pendant le passage en caisse
                     </span>
-                  </span>
-                </span>
-                <input
-                  type="checkbox"
+                  </div>
+                </div>
+                <ToggleSwitch
                   checked={settings.keepAwake}
-                  onChange={(e) => toggleSetting('keepAwake', e.target.checked)}
-                  className={`w-5 h-5 shrink-0 ${accent.checkbox}`}
+                  onChange={(v) => toggleSetting('keepAwake', v)}
+                  accentColor={settings.accentColor}
+                  label="Empêcher la mise en veille"
                 />
-              </label>
+              </div>
 
-              <div className="p-4 space-y-2.5">
-                <div className="flex items-start gap-3">
-                  <Vibrate className="w-4 h-4 text-slate-500 hc-muted shrink-0 mt-0.5" strokeWidth={1.75} />
+              <div className="p-4 space-y-3">
+                <div className="flex items-center gap-3">
+                  <IconBadge bg="bg-purple-500/12 text-purple-600 dark:text-purple-400">
+                    <Vibrate className="w-4 h-4" strokeWidth={2} />
+                  </IconBadge>
                   <div>
-                    <span className="block font-semibold text-sm text-slate-900 dark:text-white">
+                    <span className="block font-bold text-sm text-zinc-900 dark:text-white">
                       Intensité des vibrations
                     </span>
-                    <span className="block text-xs text-slate-500 dark:text-slate-400 hc-muted">
-                      Réglage précis avec aperçu tactile immédiat au toucher
+                    <span className="block text-xs text-zinc-500 dark:text-zinc-400 hc-muted">
+                      Appuyez sur un niveau pour le ressentir
                     </span>
                   </div>
                 </div>
@@ -521,10 +558,10 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                           hapticFeedback: item.id !== 'off',
                         });
                       }}
-                      className={`py-2.5 px-1.5 rounded-xl text-[11px] font-semibold transition-colors ${
+                      className={`py-2.5 px-1.5 rounded-xl text-[11px] font-bold transition-all active:scale-95 ${
                         (settings.hapticIntensity || 'off') === item.id
-                          ? accent.primaryBtn
-                          : 'bg-[#F7F8FA] dark:bg-[#0D0E12] text-slate-600 dark:text-slate-300 border border-slate-200/70 dark:border-slate-800'
+                          ? `${accent.primaryBtn} shadow-sm`
+                          : 'bg-[#F3F1EC] dark:bg-[#111113] text-zinc-600 dark:text-zinc-300 border border-zinc-200/70 dark:border-zinc-800'
                       }`}
                     >
                       {item.label}
@@ -536,72 +573,78 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
           </section>
 
           {/* Sécurité Biométrique & PIN */}
-          <section className="space-y-2.5">
-            <h3 className="text-xs font-bold uppercase tracking-wider text-slate-400 px-1">
+          <section className="space-y-2">
+            <h3 className="text-[11px] font-bold uppercase tracking-wider text-zinc-500 dark:text-zinc-400 hc-muted px-1.5">
               Sécurité &amp; Biométrie
             </h3>
 
-            <div className="rounded-2xl bg-white dark:bg-[#16181F] border border-slate-200/80 dark:border-slate-800/80 divide-y divide-slate-200/70 dark:divide-slate-800/70">
-              <label className="flex items-center justify-between p-4 cursor-pointer">
-                <span className="flex items-center gap-3 pr-3">
-                  <Lock className="w-4 h-4 text-slate-500 shrink-0" strokeWidth={1.75} />
-                  <span>
-                    <span className="block font-semibold text-sm text-slate-900 dark:text-white">
+            <div className="rounded-[22px] surface-card hc-surface divide-y divide-zinc-200/70 dark:divide-zinc-800/80">
+              <div className="flex items-center justify-between p-4 gap-3">
+                <div className="flex items-center gap-3 min-w-0">
+                  <IconBadge bg="bg-indigo-500/15 text-indigo-600 dark:text-indigo-400">
+                    <Lock className="w-4 h-4" fill="currentColor" fillOpacity={0.18} strokeWidth={2} />
+                  </IconBadge>
+                  <div className="min-w-0">
+                    <span className="block font-bold text-sm text-zinc-900 dark:text-white">
                       Verrouillage activé
                     </span>
-                    <span className="block text-xs text-slate-500 dark:text-slate-400">
+                    <span className="block text-xs text-zinc-500 dark:text-zinc-400 hc-muted">
                       À l’ouverture et après 30 s en arrière-plan
                     </span>
-                  </span>
-                </span>
-                <input
-                  type="checkbox"
+                  </div>
+                </div>
+                <ToggleSwitch
                   checked={settings.lockOnStartup}
-                  onChange={(e) => toggleSetting('lockOnStartup', e.target.checked)}
-                  className={`w-5 h-5 shrink-0 ${accent.checkbox}`}
+                  onChange={(v) => toggleSetting('lockOnStartup', v)}
+                  accentColor={settings.accentColor}
+                  label="Verrouillage activé"
                 />
-              </label>
+              </div>
 
-              <label className="flex items-center justify-between p-4 cursor-pointer">
-                <span className="flex items-center gap-3 pr-3">
-                  <Fingerprint className="w-4 h-4 text-slate-500 shrink-0" strokeWidth={1.75} />
-                  <span>
-                    <span className="block font-semibold text-sm text-slate-900 dark:text-white">
+              <div className="flex items-center justify-between p-4 gap-3">
+                <div className="flex items-center gap-3 min-w-0">
+                  <IconBadge bg="bg-emerald-500/15 text-emerald-600 dark:text-emerald-400">
+                    <Fingerprint className="w-4 h-4" strokeWidth={2} />
+                  </IconBadge>
+                  <div className="min-w-0">
+                    <span className="block font-bold text-sm text-zinc-900 dark:text-white">
                       Biométrie Android ({biometryInfo})
                     </span>
-                    <span className="block text-xs text-slate-500 dark:text-slate-400">
+                    <span className="block text-xs text-zinc-500 dark:text-zinc-400 hc-muted">
                       Empreinte, visage ou code du téléphone
                     </span>
-                  </span>
-                </span>
-                <input
-                  type="checkbox"
+                  </div>
+                </div>
+                <ToggleSwitch
                   checked={settings.biometricEnabled}
-                  onChange={(e) => toggleSetting('biometricEnabled', e.target.checked)}
-                  className={`w-5 h-5 shrink-0 ${accent.checkbox}`}
+                  onChange={(v) => toggleSetting('biometricEnabled', v)}
+                  accentColor={settings.accentColor}
+                  label="Biométrie Android"
                 />
-              </label>
+              </div>
 
-              <div className="p-4 space-y-2.5">
-                <div className="flex items-center gap-2 text-sm font-semibold text-slate-900 dark:text-white">
-                  <Shield className="w-4 h-4 text-slate-500" strokeWidth={1.75} />
+              <div className="p-4 space-y-3">
+                <div className="flex items-center gap-3 text-sm font-bold text-zinc-900 dark:text-white">
+                  <IconBadge bg="bg-slate-500/12 text-slate-600 dark:text-slate-300">
+                    <Shield className="w-4 h-4" fill="currentColor" fillOpacity={0.18} strokeWidth={2} />
+                  </IconBadge>
                   Portée du verrouillage
                 </div>
                 <div className="grid grid-cols-2 gap-2">
                   {(
                     [
                       { id: 'app', label: 'Toute l’application' },
-                      { id: 'private_folders', label: 'Dossiers privés uniquement' },
+                      { id: 'private_folders', label: 'Dossiers privés' },
                     ] as { id: LockScope; label: string }[]
                   ).map((scope) => (
                     <button
                       key={scope.id}
                       type="button"
                       onClick={() => onUpdateSettings({ ...settings, lockScope: scope.id })}
-                      className={`py-2.5 px-2 rounded-xl text-xs font-semibold transition-colors ${
+                      className={`py-2.5 px-2 rounded-xl text-xs font-bold transition-all active:scale-95 ${
                         settings.lockScope === scope.id
-                          ? accent.primaryBtn
-                          : 'bg-[#F7F8FA] dark:bg-[#0D0E12] text-slate-600 dark:text-slate-300 border border-slate-200/70 dark:border-slate-800'
+                          ? `${accent.primaryBtn} shadow-sm`
+                          : 'bg-[#F3F1EC] dark:bg-[#111113] text-zinc-600 dark:text-zinc-300 border border-zinc-200/70 dark:border-zinc-800'
                       }`}
                     >
                       {scope.label}
@@ -614,9 +657,9 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 <button
                   type="button"
                   onClick={() => setShowPinSetup(true)}
-                  className={`flex-1 py-2.5 px-3 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 ${accent.primaryBtn}`}
+                  className={`flex-1 py-3 px-3 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 shadow-sm active:scale-[0.98] transition-transform ${accent.primaryBtn}`}
                 >
-                  <KeyRound className="w-3.5 h-3.5" strokeWidth={1.75} />
+                  <KeyRound className="w-3.5 h-3.5" strokeWidth={2} />
                   {settings.pinHash ? 'Modifier le code PIN' : 'Définir un code PIN (4 ou 6 chiffres)'}
                 </button>
                 {settings.pinHash && (
@@ -629,54 +672,56 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                         pinSalt: null,
                       })
                     }
-                    className="py-2.5 px-3 rounded-xl bg-rose-50 dark:bg-rose-950/30 text-rose-600 text-xs font-semibold"
+                    className="py-3 px-3.5 rounded-xl bg-rose-50 dark:bg-rose-950/35 text-rose-600 dark:text-rose-400 text-xs font-bold"
                   >
-                    Retirer PIN
+                    Retirer
                   </button>
                 )}
               </div>
             </div>
           </section>
 
-          {/* Widgets Écran d'Accueil Android (Motorola) */}
-          <section className="space-y-2.5">
-            <h3 className="text-xs font-bold uppercase tracking-wider text-slate-400 px-1">
+          {/* Widgets Écran d'Accueil Android */}
+          <section className="space-y-2">
+            <h3 className="text-[11px] font-bold uppercase tracking-wider text-zinc-500 dark:text-zinc-400 hc-muted px-1.5">
               Widgets Écran d’Accueil
             </h3>
 
-            <div className="p-4 rounded-2xl bg-white dark:bg-[#16181F] border border-slate-200/80 dark:border-slate-800/80 space-y-4">
+            <div className="p-4 rounded-[22px] surface-card hc-surface space-y-4">
               <div className="flex items-start gap-3">
-                <Smartphone className="w-5 h-5 text-blue-600 dark:text-blue-400 shrink-0 mt-0.5" strokeWidth={1.75} />
-                <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
-                  Appuyez longuement sur un espace vide de l’écran d’accueil Motorola, choisissez{' '}
-                  <strong className="text-slate-900 dark:text-white">Widgets</strong> puis{' '}
-                  <strong className="text-slate-900 dark:text-white">Mes Cartes</strong> (Accès Rapide 3 Cartes ou Carte Favorite Directe).
+                <IconBadge bg="bg-blue-500/12 text-blue-600 dark:text-blue-400">
+                  <Smartphone className="w-4 h-4" strokeWidth={2} />
+                </IconBadge>
+                <p className="text-xs text-zinc-600 dark:text-zinc-300 leading-relaxed">
+                  Appuyez longuement sur l’écran d’accueil de votre téléphone, choisissez{' '}
+                  <strong className="text-zinc-900 dark:text-white">Widgets</strong> puis{' '}
+                  <strong className="text-zinc-900 dark:text-white">Mes Cartes</strong>.
                 </p>
               </div>
 
               {cards.length === 0 ? (
-                <p className="text-xs text-slate-400">
-                  Ajoutez d’abord une carte dans votre portefeuille pour la configurer sur les widgets.
+                <p className="text-xs text-zinc-400">
+                  Ajoutez une carte pour la placer sur vos widgets.
                 </p>
               ) : (
                 <div className="space-y-2">
-                  <p className="text-xs font-semibold text-slate-500 dark:text-slate-400">
-                    Cartes pour « Accès Rapide » ({Math.min(pinnedCardsCount, 3)} / 3 affichées) et étoile pour « Carte Favorite Directe » :
+                  <p className="text-xs font-semibold text-zinc-500 dark:text-zinc-400">
+                    Cartes pour « Accès Rapide » ({Math.min(pinnedCardsCount, 3)} / 3 affichées) et étoile pour « Carte Directe » :
                   </p>
                   {cards.map((card) => {
                     const isMain = card.id === mainWidgetCardId;
                     return (
                       <div
                         key={card.id}
-                        className="p-2.5 rounded-xl bg-[#F7F8FA] dark:bg-[#0D0E12] flex items-center justify-between gap-2"
+                        className="p-2.5 rounded-2xl bg-[#F3F1EC] dark:bg-[#111113] flex items-center justify-between gap-2"
                       >
                         <div className="flex items-center gap-2.5 min-w-0">
                           <BrandLogo brandName={card.brandName} domain={card.domain} size="sm" />
                           <div className="min-w-0">
-                            <p className="text-sm font-semibold text-slate-900 dark:text-white truncate">
+                            <p className="text-sm font-bold text-zinc-900 dark:text-white truncate">
                               {card.customName}
                             </p>
-                            <p className="text-[11px] text-slate-500 truncate">{card.brandName}</p>
+                            <p className="text-[11px] text-zinc-500 truncate">{card.brandName}</p>
                           </div>
                         </div>
 
@@ -685,14 +730,14 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                             type="button"
                             onClick={() => onSetMainWidgetCard(card.id)}
                             title="Carte principale du Widget Code-barres"
-                            className={`px-2.5 py-1.5 rounded-lg text-[11px] font-semibold flex items-center gap-1 transition-colors ${
+                            className={`px-2.5 py-1.5 rounded-xl text-[11px] font-bold flex items-center gap-1 transition-colors ${
                               isMain
-                                ? 'bg-amber-500 text-white'
-                                : 'bg-white dark:bg-[#16181F] text-slate-500 border border-slate-200 dark:border-slate-800'
+                                ? 'bg-amber-500 text-white shadow-sm'
+                                : 'bg-white dark:bg-[#1B1C20] text-zinc-500 border border-zinc-200 dark:border-zinc-800'
                             }`}
                           >
                             <Star
-                              strokeWidth={1.75}
+                              strokeWidth={2}
                               className={`w-3 h-3 ${isMain ? 'fill-white' : ''}`}
                             />
                             Directe
@@ -701,14 +746,14 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                           <button
                             type="button"
                             onClick={() => onToggleWidgetPin(card)}
-                            className={`px-2.5 py-1.5 rounded-lg text-[11px] font-semibold flex items-center gap-1 transition-colors ${
+                            className={`px-2.5 py-1.5 rounded-xl text-[11px] font-bold flex items-center gap-1 transition-colors ${
                               card.isPinnedWidget
-                                ? 'bg-blue-600 text-white'
-                                : 'bg-white dark:bg-[#16181F] text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-800'
+                                ? `${accent.primaryBtn} shadow-sm`
+                                : 'bg-white dark:bg-[#1B1C20] text-zinc-600 dark:text-zinc-300 border border-zinc-200 dark:border-zinc-800'
                             }`}
                           >
-                            {card.isPinnedWidget && <Check className="w-3 h-3" strokeWidth={2} />}
-                            {card.isPinnedWidget ? '3 Cartes' : 'Épingler'}
+                            {card.isPinnedWidget && <Check className="w-3 h-3" strokeWidth={2.5} />}
+                            {card.isPinnedWidget ? 'Épinglée' : 'Épingler'}
                           </button>
                         </div>
                       </div>
@@ -720,33 +765,37 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
           </section>
 
           {/* Sauvegarde & Transfert */}
-          <section className="space-y-2.5">
-            <h3 className="text-xs font-bold uppercase tracking-wider text-slate-400 px-1">
-              Sauvegarde &amp; Transfert
+          <section className="space-y-2">
+            <h3 className="text-[11px] font-bold uppercase tracking-wider text-zinc-500 dark:text-zinc-400 hc-muted px-1.5">
+              Sauvegarde
             </h3>
 
             <div className="grid grid-cols-2 gap-2.5">
               <button
                 type="button"
                 onClick={handleExport}
-                className="p-4 rounded-2xl bg-white dark:bg-[#16181F] border border-slate-200/80 dark:border-slate-800/80 text-left flex items-center gap-3 hover:border-blue-500 transition-colors"
+                className="p-4 rounded-[20px] surface-card hc-surface text-left flex items-center gap-3 active:scale-[0.98] transition-transform"
               >
-                <Download className="w-5 h-5 text-blue-600 dark:text-blue-400 shrink-0" strokeWidth={1.75} />
+                <IconBadge bg="bg-blue-500/12 text-blue-600 dark:text-blue-400">
+                  <Download className="w-4 h-4" strokeWidth={2} />
+                </IconBadge>
                 <div>
-                  <p className="font-semibold text-sm text-slate-900 dark:text-white">Exporter</p>
-                  <p className="text-[11px] text-slate-500">Fichier .json</p>
+                  <p className="font-bold text-sm text-zinc-900 dark:text-white">Exporter</p>
+                  <p className="text-[11px] text-zinc-500">Fichier .json</p>
                 </div>
               </button>
 
               <button
                 type="button"
                 onClick={() => fileInputRef.current?.click()}
-                className="p-4 rounded-2xl bg-white dark:bg-[#16181F] border border-slate-200/80 dark:border-slate-800/80 text-left flex items-center gap-3 hover:border-blue-500 transition-colors"
+                className="p-4 rounded-[20px] surface-card hc-surface text-left flex items-center gap-3 active:scale-[0.98] transition-transform"
               >
-                <Upload className="w-5 h-5 text-emerald-600 dark:text-emerald-400 shrink-0" strokeWidth={1.75} />
+                <IconBadge bg="bg-emerald-500/12 text-emerald-600 dark:text-emerald-400">
+                  <Upload className="w-4 h-4" strokeWidth={2} />
+                </IconBadge>
                 <div>
-                  <p className="font-semibold text-sm text-slate-900 dark:text-white">Importer</p>
-                  <p className="text-[11px] text-slate-500">Restaurer</p>
+                  <p className="font-bold text-sm text-zinc-900 dark:text-white">Importer</p>
+                  <p className="text-[11px] text-zinc-500">Restaurer</p>
                 </div>
               </button>
 
@@ -760,18 +809,18 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
             </div>
           </section>
 
-          {/* Mises à jour APK via GitHub */}
-          <section className="space-y-2.5">
-            <h3 className="text-xs font-bold uppercase tracking-wider text-slate-400 hc-muted px-1">
-              Mises à jour de l’application
+          {/* Mises à jour via GitHub */}
+          <section className="space-y-2">
+            <h3 className="text-[11px] font-bold uppercase tracking-wider text-zinc-500 dark:text-zinc-400 hc-muted px-1.5">
+              Mises à jour
             </h3>
-            <div className="p-4 rounded-2xl bg-white dark:bg-[#16181F] hc-surface border border-slate-200/80 dark:border-slate-800/80 space-y-3">
+            <div className="p-4 rounded-[22px] surface-card hc-surface space-y-3">
               <div className="flex items-center justify-between gap-2">
                 <div>
-                  <p className="font-semibold text-sm text-slate-900 dark:text-white">
-                    Version installée : v{APP_VERSION}
+                  <p className="font-bold text-sm text-zinc-900 dark:text-white">
+                    Version v{APP_VERSION}
                   </p>
-                  <p className="text-xs text-slate-500 dark:text-slate-400 hc-muted">
+                  <p className="text-xs text-zinc-500 dark:text-zinc-400 hc-muted">
                     Mises à jour directes sans perte de cartes
                   </p>
                 </div>
@@ -779,7 +828,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   type="button"
                   disabled={checkingUpdate}
                   onClick={handleCheckUpdate}
-                  className={`px-3.5 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5 shrink-0 disabled:opacity-50 ${accent.primaryBtn}`}
+                  className={`px-3.5 py-2.5 rounded-xl text-xs font-bold flex items-center gap-1.5 shrink-0 shadow-sm disabled:opacity-50 active:scale-95 transition-transform ${accent.primaryBtn}`}
                 >
                   {checkingUpdate ? (
                     <Loader2 className="w-3.5 h-3.5 animate-spin" strokeWidth={2} />
@@ -791,8 +840,8 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               </div>
 
               {updateStatus && (
-                <div className="p-3 rounded-xl bg-[#F7F8FA] dark:bg-[#0D0E12] border border-slate-200/80 dark:border-slate-800 space-y-2">
-                  <p className="text-xs text-slate-700 dark:text-slate-200 leading-relaxed">
+                <div className="p-3 rounded-xl bg-[#F3F1EC] dark:bg-[#111113] border border-zinc-200/80 dark:border-zinc-800 space-y-2">
+                  <p className="text-xs text-zinc-700 dark:text-zinc-200 leading-relaxed">
                     {updateStatus.message}
                   </p>
                   {updateStatus.downloadUrl && (
@@ -800,10 +849,10 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                       href={updateStatus.downloadUrl}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-blue-600 text-white text-xs font-bold"
+                      className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold ${accent.primaryBtn}`}
                     >
                       <ExternalLink className="w-3.5 h-3.5" strokeWidth={2} />
-                      Télécharger / Ouvrir GitHub Releases
+                      Ouvrir GitHub Releases
                     </a>
                   )}
                 </div>
@@ -811,7 +860,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
             </div>
           </section>
 
-          <p className="text-center text-xs font-medium text-slate-400 dark:text-slate-500 hc-muted pb-2">
+          <p className="text-center text-xs font-medium text-zinc-400 dark:text-zinc-500 hc-muted pb-2">
             Mes Cartes · v{APP_VERSION} · © Louis Martignon (@louismrtg)
           </p>
         </div>

@@ -108,24 +108,24 @@ export const BulkCategoryModal: React.FC<BulkCategoryModalProps> = ({
         animate={{ y: 0 }}
         exit={{ y: '100%' }}
         transition={{ type: 'spring', damping: 30, stiffness: 340 }}
-        className="w-full sm:max-w-md max-h-[85dvh] bg-[#F7F8FA] dark:bg-[#0D0E12] rounded-t-3xl sm:rounded-3xl shadow-2xl flex flex-col overflow-hidden safe-bottom"
+        className="w-full sm:max-w-md max-h-[85dvh] bg-[#F3F1EC] dark:bg-[#111113] rounded-t-[28px] sm:rounded-[28px] shadow-2xl flex flex-col overflow-hidden safe-bottom"
       >
-        <div className="px-5 pt-5 pb-3.5 bg-white dark:bg-[#16181F] border-b border-slate-200/80 dark:border-slate-800/80 flex items-center justify-between">
+        <div className="px-5 pt-5 pb-3.5 bg-[#F3F1EC]/95 dark:bg-[#111113]/95 border-b border-zinc-200/70 dark:border-zinc-800/80 flex items-center justify-between">
           <div>
-            <h2 className="text-base font-bold text-slate-900 dark:text-white">
+            <h2 className="text-base font-bold tracking-tight text-zinc-900 dark:text-zinc-50">
               Gérer les catégories
             </h2>
-            <p className="text-xs text-slate-500 dark:text-slate-400">
+            <p className="text-xs font-medium text-zinc-500 dark:text-zinc-400">
               {selectedCards.length} {selectedCards.length > 1 ? 'cartes sélectionnées' : 'carte sélectionnée'}
             </p>
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="w-9 h-9 rounded-full bg-slate-100 dark:bg-slate-800 flex items-center justify-center text-slate-500"
+            className="w-9 h-9 rounded-full surface-card flex items-center justify-center text-zinc-500 dark:text-zinc-400 active:scale-95 transition-transform"
             aria-label="Fermer"
           >
-            <X className="w-4 h-4" strokeWidth={1.75} />
+            <X className="w-4 h-4" strokeWidth={2} />
           </button>
         </div>
 
@@ -137,20 +137,20 @@ export const BulkCategoryModal: React.FC<BulkCategoryModalProps> = ({
                 key={folder.id}
                 type="button"
                 onClick={() => toggleFolder(folder.id)}
-                className="w-full p-3.5 rounded-2xl bg-white dark:bg-[#16181F] hc-surface border border-slate-200/80 dark:border-slate-800/80 flex items-center justify-between gap-3 text-left active:scale-[0.99] transition-transform"
+                className="w-full p-3.5 rounded-2xl surface-card hc-surface flex items-center justify-between gap-3 text-left active:scale-[0.99] transition-transform"
               >
                 <div className="flex items-center gap-3 min-w-0">
                   <span
-                    className="w-9 h-9 rounded-xl flex items-center justify-center text-white shrink-0"
+                    className="w-9 h-9 rounded-[11px] flex items-center justify-center text-white shrink-0 shadow-xs"
                     style={{ backgroundColor: folder.color }}
                   >
                     <FolderIcon icon={folder.icon} className="w-4 h-4" />
                   </span>
                   <div className="min-w-0">
-                    <p className="text-sm font-bold text-slate-900 dark:text-white truncate">
+                    <p className="text-sm font-bold text-zinc-900 dark:text-zinc-50 truncate">
                       {folder.name}
                     </p>
-                    <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                    <p className="text-[11px] font-medium text-zinc-500 dark:text-zinc-400">
                       {state === 'all'
                         ? 'Associée à toutes les cartes'
                         : state === 'some'
@@ -163,10 +163,10 @@ export const BulkCategoryModal: React.FC<BulkCategoryModalProps> = ({
                 <span
                   className={`w-7 h-7 rounded-lg border-2 flex items-center justify-center shrink-0 transition-colors ${
                     state === 'all'
-                      ? 'bg-blue-600 border-blue-600 text-white'
+                      ? 'bg-zinc-900 dark:bg-zinc-50 border-zinc-900 dark:border-zinc-50 text-white dark:text-zinc-900'
                       : state === 'some'
-                        ? 'bg-blue-100 dark:bg-blue-950/60 border-blue-500 text-blue-600 dark:text-blue-400'
-                        : 'border-slate-300 dark:border-slate-700'
+                        ? 'bg-zinc-200 dark:bg-zinc-800 border-zinc-500 text-zinc-800 dark:text-zinc-200'
+                        : 'border-zinc-300 dark:border-zinc-700'
                   }`}
                 >
                   {state === 'all' && <Check className="w-4 h-4" strokeWidth={2.5} />}
@@ -180,13 +180,13 @@ export const BulkCategoryModal: React.FC<BulkCategoryModalProps> = ({
             <button
               type="button"
               onClick={() => setShowNew(true)}
-              className="w-full p-3.5 rounded-2xl border border-dashed border-slate-300 dark:border-slate-700 text-sm font-semibold text-blue-600 dark:text-blue-400 flex items-center justify-center gap-2"
+              className="w-full p-3.5 rounded-2xl surface-card border-dashed text-sm font-semibold text-zinc-700 dark:text-zinc-200 flex items-center justify-center gap-2"
             >
-              <Plus className="w-4 h-4" strokeWidth={2} />
+              <Plus className="w-4 h-4" strokeWidth={2.2} />
               Nouvelle catégorie
             </button>
           ) : (
-            <div className="p-3.5 rounded-2xl bg-white dark:bg-[#16181F] border border-slate-200 dark:border-slate-800 space-y-2.5">
+            <div className="p-3.5 rounded-2xl surface-card space-y-2.5">
               <div className="flex gap-2">
                 <input
                   type="text"
@@ -200,13 +200,13 @@ export const BulkCategoryModal: React.FC<BulkCategoryModalProps> = ({
                     }
                   }}
                   placeholder="Nom de la catégorie..."
-                  className="flex-1 px-3 py-2 rounded-xl bg-[#F7F8FA] dark:bg-[#0D0E12] border border-slate-200 dark:border-slate-800 text-xs font-semibold text-slate-900 dark:text-white"
+                  className="flex-1 px-3 py-2 rounded-xl bg-[#F3F1EC] dark:bg-[#111113] border border-zinc-200 dark:border-zinc-800 text-xs font-semibold text-zinc-900 dark:text-zinc-50"
                 />
                 <button
                   type="button"
                   disabled={!newName.trim()}
                   onClick={handleCreate}
-                  className="px-3.5 py-2 rounded-xl bg-blue-600 text-white text-xs font-bold disabled:opacity-40"
+                  className="px-3.5 py-2 rounded-xl bg-zinc-900 dark:bg-zinc-50 text-white dark:text-zinc-900 text-xs font-bold disabled:opacity-40"
                 >
                   Créer
                 </button>
@@ -228,11 +228,11 @@ export const BulkCategoryModal: React.FC<BulkCategoryModalProps> = ({
           )}
         </div>
 
-        <div className="p-4 bg-white dark:bg-[#16181F] border-t border-slate-200/80 dark:border-slate-800/80 flex gap-2">
+        <div className="p-4 bg-[#F3F1EC]/95 dark:bg-[#111113]/95 border-t border-zinc-200/70 dark:border-zinc-800/80 flex gap-2">
           <button
             type="button"
             onClick={onClose}
-            className="flex-1 py-3.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 text-sm font-semibold"
+            className="flex-1 py-3.5 rounded-2xl surface-card text-zinc-700 dark:text-zinc-200 text-sm font-semibold"
           >
             Annuler
           </button>
@@ -240,7 +240,7 @@ export const BulkCategoryModal: React.FC<BulkCategoryModalProps> = ({
             type="button"
             disabled={saving}
             onClick={handleConfirm}
-            className="flex-1 py-3.5 rounded-xl bg-slate-900 dark:bg-white text-white dark:text-slate-900 text-sm font-bold disabled:opacity-50"
+            className="flex-1 py-3.5 rounded-2xl bg-zinc-900 dark:bg-zinc-50 text-white dark:text-zinc-900 text-sm font-bold shadow-sm disabled:opacity-50"
           >
             {saving ? 'Application...' : 'Appliquer'}
           </button>

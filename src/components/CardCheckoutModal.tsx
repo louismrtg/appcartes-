@@ -223,7 +223,9 @@ export const CardCheckoutModal: React.FC<CardCheckoutModalProps> = ({
       animate={{ opacity: 1 }}
       exit={{ opacity: 0 }}
       transition={{ duration: 0.16 }}
-      className="fixed inset-0 z-50 flex flex-col justify-between overflow-hidden safe-top safe-bottom"
+      className={`fixed inset-0 z-50 flex flex-col justify-between overflow-hidden safe-top safe-bottom ${
+        immersive ? '' : 'card-grain'
+      }`}
       style={{
         background: immersive
           ? '#FFFFFF'
@@ -232,7 +234,7 @@ export const CardCheckoutModal: React.FC<CardCheckoutModalProps> = ({
     >
       {/* En-tête compact pleine largeur */}
       {!immersive && (
-        <header className="px-4 sm:px-6 pt-2 pb-1.5 flex items-center justify-between gap-2 text-white shrink-0">
+        <header className="relative z-10 px-4 sm:px-6 pt-2 pb-1.5 flex items-center justify-between gap-2 text-white shrink-0">
           <div className="flex items-center gap-2.5 min-w-0">
             <BrandLogo brandName={card.brandName} domain={card.domain} size="sm" />
             <div className="min-w-0">
@@ -250,14 +252,14 @@ export const CardCheckoutModal: React.FC<CardCheckoutModalProps> = ({
           <div className="flex items-center gap-1.5 shrink-0">
             <div className="hidden md:flex items-center gap-1.5 text-[11px] font-semibold text-white/90 mr-1">
               {brightnessActive && (
-                <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-black/25">
-                  <Sun className="w-3 h-3" strokeWidth={1.75} />
+                <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-black/25 backdrop-blur-md ring-1 ring-white/15">
+                  <Sun className="w-3 h-3" strokeWidth={2} />
                   100 %
                 </span>
               )}
               {wakeLocked && (
-                <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-black/25">
-                  <Zap className="w-3 h-3" strokeWidth={1.75} />
+                <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-black/25 backdrop-blur-md ring-1 ring-white/15">
+                  <Zap className="w-3 h-3" strokeWidth={2} />
                   Actif
                 </span>
               )}
@@ -270,7 +272,7 @@ export const CardCheckoutModal: React.FC<CardCheckoutModalProps> = ({
                   setBalanceDraft(card.balance || '');
                   setEditingBalance(true);
                 }}
-                className="inline-flex items-center gap-1 px-2.5 py-2 rounded-full bg-white/20 hover:bg-white/30 text-xs font-bold text-white"
+                className="inline-flex items-center gap-1 px-3 py-2 rounded-full bg-white/20 hover:bg-white/30 backdrop-blur-md ring-1 ring-white/20 text-xs font-bold text-white active:scale-95 transition-transform"
                 title="Mettre à jour le solde"
               >
                 <Wallet className="w-3.5 h-3.5" strokeWidth={2} />
@@ -281,7 +283,7 @@ export const CardCheckoutModal: React.FC<CardCheckoutModalProps> = ({
             <button
               type="button"
               onClick={handleToggleOrientation}
-              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-full bg-black/25 hover:bg-black/35 text-xs font-semibold text-white transition-colors active:scale-95"
+              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-full bg-black/25 hover:bg-black/35 backdrop-blur-md ring-1 ring-white/15 text-xs font-semibold text-white transition-all active:scale-95"
               aria-label="Basculer entre Paysage et Portrait"
             >
               <RotateCw className="w-3.5 h-3.5" strokeWidth={2} />
@@ -291,7 +293,7 @@ export const CardCheckoutModal: React.FC<CardCheckoutModalProps> = ({
             <button
               type="button"
               onClick={() => setImmersive(true)}
-              className="w-10 h-10 rounded-full bg-black/25 hover:bg-black/35 text-white flex items-center justify-center transition-colors shrink-0 active:scale-95"
+              className="w-10 h-10 rounded-full bg-black/25 hover:bg-black/35 backdrop-blur-md ring-1 ring-white/15 text-white flex items-center justify-center transition-all shrink-0 active:scale-95"
               aria-label="Afficher le code-barres en plein écran"
               title="Plein écran"
             >
@@ -301,7 +303,7 @@ export const CardCheckoutModal: React.FC<CardCheckoutModalProps> = ({
             <button
               type="button"
               onClick={handleClose}
-              className="w-10 h-10 rounded-full bg-black/25 hover:bg-black/40 text-white flex items-center justify-center transition-colors shrink-0 active:scale-95"
+              className="w-10 h-10 rounded-full bg-black/25 hover:bg-black/40 backdrop-blur-md ring-1 ring-white/15 text-white flex items-center justify-center transition-all shrink-0 active:scale-95"
               aria-label="Fermer la carte"
             >
               <X className="w-5 h-5" strokeWidth={2} />
@@ -403,17 +405,17 @@ export const CardCheckoutModal: React.FC<CardCheckoutModalProps> = ({
 
       {/* Actions rapides en bas */}
       {!immersive && (
-        <footer className="px-3 sm:px-6 pb-2 pt-1 w-full shrink-0">
+        <footer className="relative z-10 px-3 sm:px-6 pb-2 pt-1 w-full shrink-0">
           <div className="grid grid-cols-5 gap-1.5 sm:gap-2">
             <button
               type="button"
               onClick={handleCopyNumber}
-              className="flex flex-col sm:flex-row items-center justify-center gap-1 py-2.5 px-1.5 rounded-xl bg-black/25 hover:bg-black/35 text-white text-[11px] sm:text-xs font-semibold transition-colors"
+              className="flex flex-col sm:flex-row items-center justify-center gap-1 py-2.5 px-1.5 rounded-2xl bg-black/25 hover:bg-black/35 backdrop-blur-md ring-1 ring-white/12 text-white text-[11px] sm:text-xs font-semibold transition-all active:scale-95"
             >
               {copied ? (
-                <Check className="w-4 h-4 text-emerald-300" strokeWidth={2} />
+                <Check className="w-4 h-4 text-emerald-300" strokeWidth={2.2} />
               ) : (
-                <Copy className="w-4 h-4" strokeWidth={1.75} />
+                <Copy className="w-4 h-4" strokeWidth={2} />
               )}
               <span>{copied ? 'Copié' : 'Copier'}</span>
             </button>
@@ -421,10 +423,10 @@ export const CardCheckoutModal: React.FC<CardCheckoutModalProps> = ({
             <button
               type="button"
               onClick={() => onToggleFavorite(card)}
-              className="flex flex-col sm:flex-row items-center justify-center gap-1 py-2.5 px-1.5 rounded-xl bg-black/25 hover:bg-black/35 text-white text-[11px] sm:text-xs font-semibold transition-colors"
+              className="flex flex-col sm:flex-row items-center justify-center gap-1 py-2.5 px-1.5 rounded-2xl bg-black/25 hover:bg-black/35 backdrop-blur-md ring-1 ring-white/12 text-white text-[11px] sm:text-xs font-semibold transition-all active:scale-95"
             >
               <Star
-                strokeWidth={1.75}
+                strokeWidth={2}
                 className={`w-4 h-4 ${card.isFavorite ? 'fill-amber-300 text-amber-300' : ''}`}
               />
               <span>Favori</span>
@@ -433,9 +435,9 @@ export const CardCheckoutModal: React.FC<CardCheckoutModalProps> = ({
             <button
               type="button"
               onClick={handleShareCard}
-              className="flex flex-col sm:flex-row items-center justify-center gap-1 py-2.5 px-1.5 rounded-xl bg-black/25 hover:bg-black/35 text-white text-[11px] sm:text-xs font-semibold transition-colors"
+              className="flex flex-col sm:flex-row items-center justify-center gap-1 py-2.5 px-1.5 rounded-2xl bg-black/25 hover:bg-black/35 backdrop-blur-md ring-1 ring-white/12 text-white text-[11px] sm:text-xs font-semibold transition-all active:scale-95"
             >
-              <Share2 className="w-4 h-4" strokeWidth={1.75} />
+              <Share2 className="w-4 h-4" strokeWidth={2} />
               <span>Partager</span>
             </button>
 
@@ -446,9 +448,9 @@ export const CardCheckoutModal: React.FC<CardCheckoutModalProps> = ({
                 OrientationService.restorePortrait(keepAppLandscapeRef.current);
                 onEdit(card);
               }}
-              className="flex flex-col sm:flex-row items-center justify-center gap-1 py-2.5 px-1.5 rounded-xl bg-black/25 hover:bg-black/35 text-white text-[11px] sm:text-xs font-semibold transition-colors"
+              className="flex flex-col sm:flex-row items-center justify-center gap-1 py-2.5 px-1.5 rounded-2xl bg-black/25 hover:bg-black/35 backdrop-blur-md ring-1 ring-white/12 text-white text-[11px] sm:text-xs font-semibold transition-all active:scale-95"
             >
-              <Pencil className="w-4 h-4" strokeWidth={1.75} />
+              <Pencil className="w-4 h-4" strokeWidth={2} />
               <span>Modifier</span>
             </button>
 
@@ -456,9 +458,9 @@ export const CardCheckoutModal: React.FC<CardCheckoutModalProps> = ({
               <button
                 type="button"
                 onClick={() => setConfirmDelete(true)}
-                className="flex flex-col sm:flex-row items-center justify-center gap-1 py-2.5 px-1.5 rounded-xl bg-black/25 hover:bg-rose-600/80 text-white text-[11px] sm:text-xs font-semibold transition-colors"
+                className="flex flex-col sm:flex-row items-center justify-center gap-1 py-2.5 px-1.5 rounded-2xl bg-black/25 hover:bg-rose-600/80 backdrop-blur-md ring-1 ring-white/12 text-white text-[11px] sm:text-xs font-semibold transition-all active:scale-95"
               >
-                <Trash2 className="w-4 h-4" strokeWidth={1.75} />
+                <Trash2 className="w-4 h-4" strokeWidth={2} />
                 <span>Suppr.</span>
               </button>
             ) : (
@@ -469,9 +471,9 @@ export const CardCheckoutModal: React.FC<CardCheckoutModalProps> = ({
                   await OrientationService.restorePortrait(keepAppLandscapeRef.current);
                   await onDelete(card.id);
                 }}
-                className="flex flex-col sm:flex-row items-center justify-center gap-1 py-2.5 px-1.5 rounded-xl bg-rose-600 text-white text-[11px] sm:text-xs font-bold"
+                className="flex flex-col sm:flex-row items-center justify-center gap-1 py-2.5 px-1.5 rounded-2xl bg-rose-600 text-white text-[11px] sm:text-xs font-bold shadow-sm active:scale-95"
               >
-                <Check className="w-4 h-4" strokeWidth={2} />
+                <Check className="w-4 h-4" strokeWidth={2.2} />
                 <span>Valider</span>
               </button>
             )}
