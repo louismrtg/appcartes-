@@ -36,7 +36,7 @@ import { BiometricService } from './services/BiometricService';
 import { BrightnessService } from './services/BrightnessService';
 import { OrientationService } from './services/OrientationService';
 import { AvailableUpdate, UpdateService } from './services/UpdateService';
-import { LocationService } from './services/LocationService';
+import { LocationService, NearbyStoreMatch } from './services/LocationService';
 import { getAccent } from './utils/accentTheme';
 import { LoyaltyCardItem } from './components/LoyaltyCardItem';
 import { BrandLogo } from './components/BrandLogo';
@@ -117,13 +117,11 @@ export function App() {
   const [unlockedPrivateFolders, setUnlockedPrivateFolders] = useState<Record<string, boolean>>({});
   const [pendingPrivateFolderId, setPendingPrivateFolderId] = useState<string | null>(null);
   const [availableUpdate, setAvailableUpdate] = useState<AvailableUpdate | null>(null);
-  const [nearbyMatch, setNearbyMatch] = useState<{
-    card: LoyaltyCard;
-    distanceMeters: number;
-  } | null>(null);
+  const [nearbyMatch, setNearbyMatch] = useState<NearbyStoreMatch | null>(null);
   const [dismissedNearbyCardId, setDismissedNearbyCardId] = useState<string | null>(null);
 
   const backgroundTimestampRef = useRef<number | null>(null);
+  const lastStoreDetectRef = useRef<number>(0);
   const addModalBackRef = useRef<(() => boolean) | null>(null);
   const checkoutBackRef = useRef<(() => boolean) | null>(null);
   const christmasBackRef = useRef<(() => boolean) | null>(null);
@@ -386,11 +384,16 @@ export function App() {
     return map;
   }, [folders]);
 
-  // Détection non bloquante du magasin le plus proche (< 250 m) à l'ouverture
-  useEffect(() => {
-    if (loading || appLocked) return;
-    const candidateCards = cards.filter((card) => {
-      if (!card.locations || card.locations.length === 0) return false;
+  // Détection non bloquante du magasin en 3 branches (Local hors-ligne -> OSM Overpass -> Apprentissage au clic)
+  const runStoreDetection = useCallback(async () => {
+    if (loading || appLocked || settings.autoDetectStore === false) {
+      if (settings.autoDetectStore === false) {
+        setNearbyMatch(null);
+      }
+      return;
+    }
+
+    const unlockedCards = cards.filter((card) => {
       const hasLockedPrivate = getCardFolderIds(card).some((fid) => {
         const folder = folderMap[fid];
         return folder?.isPrivate && !unlockedPrivateFolders[folder.id];
@@ -398,22 +401,60 @@ export function App() {
       return !hasLockedPrivate;
     });
 
-    if (candidateCards.length === 0) {
+    if (unlockedCards.length === 0) {
       setNearbyMatch(null);
       return;
     }
 
+    lastStoreDetectRef.current = Date.now();
+    const match = await LocationService.detectNearbyStore(unlockedCards);
+    setNearbyMatch(match);
+  }, [loading, appLocked, settings.autoDetectStore, cards, folderMap, unlockedPrivateFolders]);
+
+  useEffect(() => {
     let cancelled = false;
-    LocationService.getCurrentPositionQuiet().then((pos) => {
-      if (cancelled || !pos) return;
-      const match = LocationService.findNearestCard(candidateCards, pos, 250);
-      setNearbyMatch(match);
+    if (loading || appLocked || settings.autoDetectStore === false) {
+      if (settings.autoDetectStore === false) {
+        setNearbyMatch(null);
+      }
+      return;
+    }
+
+    const unlockedCards = cards.filter((card) => {
+      const hasLockedPrivate = getCardFolderIds(card).some((fid) => {
+        const folder = folderMap[fid];
+        return folder?.isPrivate && !unlockedPrivateFolders[folder.id];
+      });
+      return !hasLockedPrivate;
+    });
+
+    if (unlockedCards.length === 0) {
+      setNearbyMatch(null);
+      return;
+    }
+
+    lastStoreDetectRef.current = Date.now();
+    LocationService.detectNearbyStore(unlockedCards).then((match) => {
+      if (!cancelled) {
+        setNearbyMatch(match);
+      }
     });
 
     return () => {
       cancelled = true;
     };
-  }, [loading, appLocked, cards, folderMap, unlockedPrivateFolders]);
+  }, [loading, appLocked, settings.autoDetectStore, cards, folderMap, unlockedPrivateFolders]);
+
+  // Relance silencieuse de la détection au retour d'arrière-plan (après 90 s)
+  useEffect(() => {
+    const onFocusOrVisible = () => {
+      if (document.visibilityState === 'visible' && Date.now() - lastStoreDetectRef.current > 90_000) {
+        runStoreDetection();
+      }
+    };
+    document.addEventListener('visibilitychange', onFocusOrVisible);
+    return () => document.removeEventListener('visibilitychange', onFocusOrVisible);
+  }, [runStoreDetection]);
 
   const cardCountsByFolder = useMemo(() => {
     const counts: Record<string, number> = {};
@@ -488,18 +529,44 @@ export function App() {
     });
 
     const mode = settings.sortMode || 'default';
-    if (mode === 'default') return filtered;
+    const ordered =
+      mode === 'default'
+        ? filtered
+        : [...filtered].sort((a, b) => {
+            if (mode === 'recent') {
+              return (b.lastUsedAt || 0) - (a.lastUsedAt || 0);
+            }
+            if (mode === 'most_used') {
+              return (b.usageCount || 0) - (a.usageCount || 0);
+            }
+            return (a.customName || a.brandName).localeCompare(b.customName || b.brandName, 'fr');
+          });
 
-    return [...filtered].sort((a, b) => {
-      if (mode === 'recent') {
-        return (b.lastUsedAt || 0) - (a.lastUsedAt || 0);
+    // Remonte la carte du magasin détecté en position #1 dans la grille principale
+    if (
+      activeFilter === 'all' &&
+      !q &&
+      nearbyMatch &&
+      nearbyMatch.card.id !== dismissedNearbyCardId
+    ) {
+      const idx = ordered.findIndex((c) => c.id === nearbyMatch.card.id);
+      if (idx > 0) {
+        const [detectedCard] = ordered.splice(idx, 1);
+        ordered.unshift(detectedCard);
       }
-      if (mode === 'most_used') {
-        return (b.usageCount || 0) - (a.usageCount || 0);
-      }
-      return (a.customName || a.brandName).localeCompare(b.customName || b.brandName, 'fr');
-    });
-  }, [cards, folderMap, activeFilter, searchQuery, unlockedPrivateFolders, settings.sortMode]);
+    }
+
+    return ordered;
+  }, [
+    cards,
+    folderMap,
+    activeFilter,
+    searchQuery,
+    unlockedPrivateFolders,
+    settings.sortMode,
+    nearbyMatch,
+    dismissedNearbyCardId,
+  ]);
 
   const recentCards = useMemo(() => {
     if (activeFilter !== 'all' || searchQuery.trim() || selectionMode) return [];
@@ -555,15 +622,30 @@ export function App() {
   const handleOpenCardCheckout = useCallback(
     async (card: LoyaltyCard) => {
       await HapticService.tap(settings.hapticIntensity);
-      const updated = await StorageService.incrementCardUsage(card.id);
+      let targetCard = card;
+
+      // Branche 3 : apprentissage local automatique au clic sur « Ouvrir » ou la carte #1 si source OSM
+      if (nearbyMatch && nearbyMatch.source === 'osm' && nearbyMatch.card.id === card.id) {
+        const learned = LocationService.addLocationToCard(card, nearbyMatch.coords, 150);
+        await StorageService.saveCard(learned);
+        targetCard = learned;
+        setCards((prev) => prev.map((c) => (c.id === learned.id ? learned : c)));
+        setNearbyMatch((prev) =>
+          prev && prev.card.id === card.id
+            ? { ...prev, card: learned, source: 'local' }
+            : prev
+        );
+      }
+
+      const updated = await StorageService.incrementCardUsage(targetCard.id);
       if (updated) {
         setCards((prev) => prev.map((c) => (c.id === updated.id ? updated : c)));
         setCheckoutCard(updated);
       } else {
-        setCheckoutCard(card);
+        setCheckoutCard(targetCard);
       }
     },
-    [settings.hapticIntensity]
+    [settings.hapticIntensity, nearbyMatch]
   );
 
   const handleCloseCheckout = useCallback(() => {
@@ -899,7 +981,10 @@ export function App() {
                 <div className="min-w-0">
                   <div className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-blue-600 dark:text-blue-400">
                     <MapPin className="w-3.5 h-3.5 shrink-0" strokeWidth={2.2} />
-                    <span>Magasin détecté · {nearbyMatch.distanceMeters} m</span>
+                    <span className="truncate">
+                      À environ {nearbyMatch.distanceMeters} m
+                      {nearbyMatch.shopLabel ? ` · ${nearbyMatch.shopLabel}` : ''}
+                    </span>
                   </div>
                   <p className="text-sm font-extrabold text-zinc-900 dark:text-white truncate mt-0.5">
                     Vous êtes chez {nearbyMatch.card.customName || nearbyMatch.card.brandName}

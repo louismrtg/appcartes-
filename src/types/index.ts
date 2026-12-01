@@ -1,4 +1,4 @@
-export const APP_VERSION = '2.6.2';
+export const APP_VERSION = '2.6.3';
 export const NATIVE_SHELL_VERSION = 4;
 export const GITHUB_REPO = 'louismrtg/appcartes-';
 
@@ -54,6 +54,7 @@ export interface CardFolder {
 export interface CardLocation {
   lat: number;
   lng: number;
+  label?: string;
 }
 
 export interface LoyaltyCard {
@@ -126,6 +127,7 @@ export interface AppSettings {
   lockAppLandscape: boolean;
   autoMaxBrightness: boolean;
   keepAwake: boolean;
+  autoDetectStore?: boolean;
   hapticIntensity: HapticIntensity;
   hapticFeedback: boolean;
   hapticMigrated?: boolean;

@@ -1,8 +1,53 @@
 import { Capacitor } from '@capacitor/core';
 import { Geolocation } from '@capacitor/geolocation';
+import { findBrandById } from '../data/frenchBrands';
 import { CardLocation, LoyaltyCard } from '../types';
 
+export interface NearbyStoreMatch {
+  card: LoyaltyCard;
+  distanceMeters: number;
+  source: 'local' | 'osm';
+  coords: CardLocation;
+  shopLabel?: string;
+}
+
+interface OsmElement {
+  lat?: number;
+  lon?: number;
+  center?: { lat: number; lon: number };
+  tags?: Record<string, string>;
+}
+
 const EARTH_RADIUS_M = 6_371_000;
+const OSM_CACHE_TTL_MS = 90_000;
+const OSM_CACHE_MOVE_THRESHOLD_M = 60;
+
+const GENERIC_WORDS = new Set([
+  'carte',
+  'cartes',
+  'fidelite',
+  'magasin',
+  'magasins',
+  'supermarche',
+  'supermarches',
+  'hypermarche',
+  'hyper',
+  'france',
+  'plus',
+  'club',
+  'vip',
+  'member',
+  'drive',
+  'cinemas',
+  'cinema',
+  'station',
+  'service',
+  'atelier',
+  'bazar',
+  'sport',
+  'maison',
+  'salle',
+]);
 
 function toRadians(deg: number): number {
   return (deg * Math.PI) / 180;
@@ -20,6 +65,85 @@ export function haversineDistanceMeters(a: CardLocation, b: CardLocation): numbe
     sinDLat * sinDLat +
     Math.cos(lat1) * Math.cos(lat2) * sinDLng * sinDLng;
   return 2 * EARTH_RADIUS_M * Math.asin(Math.min(1, Math.sqrt(h)));
+}
+
+function normalizeText(raw: string): string {
+  return raw
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/&/g, ' and ')
+    .replace(/[^a-z0-9]+/g, ' ')
+    .trim();
+}
+
+function containsWholePhrase(haystackNorm: string, needleNorm: string): boolean {
+  if (!haystackNorm || !needleNorm || needleNorm.length < 3) return false;
+  return ` ${haystackNorm} `.includes(` ${needleNorm} `);
+}
+
+function buildCardMatchCandidates(card: LoyaltyCard): Array<{ text: string; weight: number }> {
+  const seen = new Set<string>();
+  const result: Array<{ text: string; weight: number }> = [];
+
+  const pushCandidate = (raw: string | undefined, weight: number) => {
+    if (!raw) return;
+    const norm = normalizeText(raw);
+    if (!norm || norm.length < 3 || GENERIC_WORDS.has(norm) || seen.has(norm)) return;
+    seen.add(norm);
+    result.push({ text: norm, weight });
+  };
+
+  pushCandidate(card.brandName, 75);
+  pushCandidate(card.customName, 72);
+
+  // Cas E.Leclerc -> aussi "leclerc", Mr.Bricolage -> "mr bricolage", etc.
+  const brandNorm = normalizeText(card.brandName);
+  if (brandNorm.startsWith('e ')) {
+    pushCandidate(brandNorm.slice(2), 68);
+  }
+  if (brandNorm.startsWith('l ')) {
+    pushCandidate(brandNorm.slice(2), 65);
+  }
+
+  const brandWords = brandNorm.split(' ').filter((w) => w.length >= 4 && !GENERIC_WORDS.has(w));
+  if (brandWords.length > 1) {
+    brandWords.forEach((w) => pushCandidate(w, 42));
+  }
+
+  const known = findBrandById(card.brandId);
+  if (known) {
+    pushCandidate(known.name, 75);
+    known.keywords.forEach((kw) => pushCandidate(kw, 40));
+  }
+
+  return result;
+}
+
+function scoreOsmElementForCard(
+  tags: Record<string, string>,
+  candidates: Array<{ text: string; weight: number }>
+): number {
+  const tagValues = [tags.brand, tags.name, tags.short_name, tags.official_name, tags.operator]
+    .filter((v): v is string => Boolean(v && v.trim()))
+    .map((v) => normalizeText(v))
+    .filter(Boolean);
+
+  if (tagValues.length === 0) return 0;
+
+  let bestScore = 0;
+  for (const tagVal of tagValues) {
+    for (const candidate of candidates) {
+      if (tagVal === candidate.text) {
+        bestScore = Math.max(bestScore, 120 + candidate.text.length);
+      } else if (containsWholePhrase(tagVal, candidate.text)) {
+        bestScore = Math.max(bestScore, candidate.weight + candidate.text.length);
+      } else if (tagVal.length >= 4 && containsWholePhrase(candidate.text, tagVal)) {
+        bestScore = Math.max(bestScore, 35 + tagVal.length);
+      }
+    }
+  }
+  return bestScore;
 }
 
 function getWebPosition(options: PositionOptions): Promise<CardLocation | null> {
@@ -40,6 +164,47 @@ function getWebPosition(options: PositionOptions): Promise<CardLocation | null> 
 }
 
 class LocationServiceImpl {
+  private lastOsmQuery: {
+    pos: CardLocation;
+    fetchedAt: number;
+    elements: OsmElement[];
+  } | null = null;
+
+  async checkPermissionStatus(): Promise<'granted' | 'prompt' | 'denied'> {
+    try {
+      if (Capacitor.isNativePlatform()) {
+        const perm = await Geolocation.checkPermissions();
+        if (perm.location === 'granted' || perm.coarseLocation === 'granted') {
+          return 'granted';
+        }
+        if (perm.location === 'denied' && perm.coarseLocation === 'denied') {
+          return 'denied';
+        }
+        return 'prompt';
+      }
+      if (typeof navigator !== 'undefined' && navigator.permissions?.query) {
+        const status = await navigator.permissions.query({ name: 'geolocation' });
+        return status.state;
+      }
+      return 'prompt';
+    } catch {
+      return 'prompt';
+    }
+  }
+
+  async requestLocationPermission(): Promise<boolean> {
+    try {
+      if (Capacitor.isNativePlatform()) {
+        const perm = await Geolocation.requestPermissions({ permissions: ['location'] });
+        return perm.location === 'granted' || perm.coarseLocation === 'granted';
+      }
+      const pos = await getWebPosition({ timeout: 5000, enableHighAccuracy: false });
+      return Boolean(pos);
+    } catch {
+      return false;
+    }
+  }
+
   /**
    * Récupération silencieuse à l'ouverture de l'app : ne demande jamais de permission
    * si elle n'a pas déjà été accordée, et répond au plus tard en 3 secondes.
@@ -137,19 +302,28 @@ class LocationServiceImpl {
     }
   }
 
-  findNearestCard(
+  /**
+   * Branche 1 : recherche 100 % locale dans card.locations (rayon 250 m).
+   */
+  findNearestLocalCard(
     cards: LoyaltyCard[],
     currentPos: CardLocation,
     maxDistanceMeters = 250
-  ): { card: LoyaltyCard; distanceMeters: number } | null {
-    let best: { card: LoyaltyCard; distanceMeters: number } | null = null;
+  ): NearbyStoreMatch | null {
+    let best: NearbyStoreMatch | null = null;
 
     for (const card of cards) {
       if (!card.locations || card.locations.length === 0) continue;
       for (const loc of card.locations) {
         const dist = haversineDistanceMeters(currentPos, loc);
         if (dist <= maxDistanceMeters && (!best || dist < best.distanceMeters)) {
-          best = { card, distanceMeters: Math.round(dist) };
+          best = {
+            card,
+            distanceMeters: Math.round(dist),
+            source: 'local',
+            coords: loc,
+            shopLabel: loc.label,
+          };
         }
       }
     }
@@ -157,17 +331,152 @@ class LocationServiceImpl {
     return best;
   }
 
-  addLocationToCard(card: LoyaltyCard, coords: CardLocation): LoyaltyCard {
-    const existing = card.locations ? [...card.locations] : [];
-    const alreadyClose = existing.some(
-      (loc) => haversineDistanceMeters(loc, coords) < 50
-    );
-    if (!alreadyClose) {
-      existing.push({
-        lat: Number(coords.lat.toFixed(6)),
-        lng: Number(coords.lng.toFixed(6)),
-      });
+  private async fetchOsmShopsAround(pos: CardLocation): Promise<OsmElement[]> {
+    const now = Date.now();
+    if (
+      this.lastOsmQuery &&
+      now - this.lastOsmQuery.fetchedAt < OSM_CACHE_TTL_MS &&
+      haversineDistanceMeters(this.lastOsmQuery.pos, pos) < OSM_CACHE_MOVE_THRESHOLD_M
+    ) {
+      return this.lastOsmQuery.elements;
     }
+
+    const lat = pos.lat.toFixed(5);
+    const lng = pos.lng.toFixed(5);
+    const overpassQuery =
+      `[out:json][timeout:3];(` +
+      `nwr["shop"](around:250,${lat},${lng});` +
+      `nwr["amenity"~"^(pharmacy|fuel|cinema|cafe|fast_food|restaurant)$"](around:250,${lat},${lng});` +
+      `nwr["leisure"~"^(fitness_centre|sports_centre)$"](around:250,${lat},${lng});` +
+      `);out tags center 25;`;
+
+    const controller = new AbortController();
+    const timer = window.setTimeout(() => controller.abort(), 3000);
+
+    try {
+      const response = await fetch(
+        `https://overpass-api.de/api/interpreter?data=${encodeURIComponent(overpassQuery)}`,
+        {
+          signal: controller.signal,
+          cache: 'no-store',
+        }
+      );
+      if (!response.ok) return [];
+      const data = (await response.json()) as { elements?: OsmElement[] };
+      const elements = Array.isArray(data.elements) ? data.elements : [];
+      this.lastOsmQuery = { pos, fetchedAt: now, elements };
+      return elements;
+    } catch {
+      return [];
+    } finally {
+      window.clearTimeout(timer);
+    }
+  }
+
+  /**
+   * Branche 2 : détection OpenStreetMap Overpass si connecté et rien en local.
+   */
+  async findNearestOsmCard(
+    cards: LoyaltyCard[],
+    currentPos: CardLocation,
+    maxDistanceMeters = 250
+  ): Promise<NearbyStoreMatch | null> {
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+      return null;
+    }
+    if (cards.length === 0) return null;
+
+    const elements = await this.fetchOsmShopsAround(currentPos);
+    if (elements.length === 0) return null;
+
+    let bestScore = 0;
+    let bestMatch: NearbyStoreMatch | null = null;
+
+    for (const card of cards) {
+      const candidates = buildCardMatchCandidates(card);
+      if (candidates.length === 0) continue;
+
+      for (const el of elements) {
+        if (!el.tags) continue;
+        const score = scoreOsmElementForCard(el.tags, candidates);
+        if (score <= 0) continue;
+
+        const elLat = el.lat ?? el.center?.lat ?? currentPos.lat;
+        const elLng = el.lon ?? el.center?.lon ?? currentPos.lng;
+        const elPos: CardLocation = { lat: elLat, lng: elLng };
+        const dist = Math.round(haversineDistanceMeters(currentPos, elPos));
+        if (dist > maxDistanceMeters) continue;
+
+        const shopLabel = (el.tags.name || el.tags.brand || card.brandName).trim();
+
+        if (
+          score > bestScore ||
+          (score === bestScore && bestMatch && dist < bestMatch.distanceMeters)
+        ) {
+          bestScore = score;
+          bestMatch = {
+            card,
+            distanceMeters: dist,
+            source: 'osm',
+            coords: {
+              lat: Number(elLat.toFixed(6)),
+              lng: Number(elLng.toFixed(6)),
+              label: shopLabel,
+            },
+            shopLabel,
+          };
+        }
+      }
+    }
+
+    return bestMatch;
+  }
+
+  /**
+   * Orchestrateur complet 3 branches (hors-ligne local d'abord, puis OSM Overpass si en ligne).
+   */
+  async detectNearbyStore(cards: LoyaltyCard[]): Promise<NearbyStoreMatch | null> {
+    if (cards.length === 0) return null;
+    const pos = await this.getCurrentPositionQuiet();
+    if (!pos) return null;
+
+    // Branche 1 : 100 % local (aucun réseau)
+    const localMatch = this.findNearestLocalCard(cards, pos, 250);
+    if (localMatch) {
+      return localMatch;
+    }
+
+    // Hors-ligne : retour silencieux immédiat
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+      return null;
+    }
+
+    // Branche 2 : OpenStreetMap Overpass (timeout 3s)
+    return this.findNearestOsmCard(cards, pos, 250);
+  }
+
+  addLocationToCard(
+    card: LoyaltyCard,
+    coords: CardLocation,
+    dedupeMeters = 150
+  ): LoyaltyCard {
+    const existing = card.locations ? [...card.locations] : [];
+    const closeIdx = existing.findIndex(
+      (loc) => haversineDistanceMeters(loc, coords) < dedupeMeters
+    );
+
+    const normalized: CardLocation = {
+      lat: Number(coords.lat.toFixed(6)),
+      lng: Number(coords.lng.toFixed(6)),
+      ...(coords.label?.trim() ? { label: coords.label.trim().slice(0, 80) } : {}),
+    };
+
+    if (closeIdx === -1) {
+      existing.push(normalized);
+    } else if (normalized.label && !existing[closeIdx].label) {
+      existing[closeIdx] = { ...existing[closeIdx], label: normalized.label };
+    }
+
     return {
       ...card,
       locations: existing,

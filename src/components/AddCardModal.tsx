@@ -925,9 +925,10 @@ export const AddCardModal: React.FC<AddCardModalProps> = ({
                         const rounded: CardLocation = {
                           lat: Number(res.coords.lat.toFixed(6)),
                           lng: Number(res.coords.lng.toFixed(6)),
+                          label: (customName || brandName || '').trim() || undefined,
                         };
                         setLocations((prev) => {
-                          if (prev.some((loc) => haversineDistanceMeters(loc, rounded) < 50)) {
+                          if (prev.some((loc) => haversineDistanceMeters(loc, rounded) < 150)) {
                             return prev;
                           }
                           return [...prev, rounded];
@@ -965,6 +966,12 @@ export const AddCardModal: React.FC<AddCardModalProps> = ({
                     </div>
                   )}
                 </div>
+
+                {locations.some((loc) => Boolean(loc.label)) && (
+                  <p className="text-[11px] font-medium text-zinc-500 dark:text-zinc-400 truncate">
+                    Lieux : {locations.map((loc) => loc.label).filter(Boolean).join(' · ')}
+                  </p>
+                )}
 
                 {locationFeedback && (
                   <p className="text-[11px] font-medium text-zinc-500 dark:text-zinc-400">

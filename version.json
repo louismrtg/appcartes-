@@ -1,9 +1,9 @@
 {
-  "version": "2.6.2",
-  "tagName": "v2.6.2",
+  "version": "2.6.3",
+  "tagName": "v2.6.3",
   "nativeVersion": 4,
-  "notes": "Correction de l'affichage Organiser dans le menu latéral et menu d'options compact non coupé en mode caisse.",
-  "apkUrl": "https://github.com/louismrtg/appcartes-/releases/download/v2.6.2/app-release.apk",
-  "otaBundleUrl": "https://github.com/louismrtg/appcartes-/releases/download/v2.6.2/web-bundle.zip",
-  "releaseUrl": "https://github.com/louismrtg/appcartes-/releases/tag/v2.6.2"
+  "notes": "Détection de magasin en 3 branches (local hors-ligne, OpenStreetMap Overpass en ligne et apprentissage automatique au clic).",
+  "apkUrl": "https://github.com/louismrtg/appcartes-/releases/download/v2.6.3/app-release.apk",
+  "otaBundleUrl": "https://github.com/louismrtg/appcartes-/releases/download/v2.6.3/web-bundle.zip",
+  "releaseUrl": "https://github.com/louismrtg/appcartes-/releases/tag/v2.6.3"
 }

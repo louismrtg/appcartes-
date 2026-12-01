@@ -43,7 +43,11 @@ function stripBase64FromCard(card: LoyaltyCard): LoyaltyCard {
   if (Array.isArray(cleaned.locations)) {
     cleaned.locations = cleaned.locations
       .filter((loc) => Number.isFinite(loc.lat) && Number.isFinite(loc.lng))
-      .map((loc) => ({ lat: loc.lat, lng: loc.lng }));
+      .map((loc) => ({
+        lat: loc.lat,
+        lng: loc.lng,
+        ...(loc.label ? { label: loc.label.slice(0, 80) } : {}),
+      }));
   }
   return cleaned;
 }
@@ -62,6 +66,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   lockAppLandscape: false,
   autoMaxBrightness: true,
   keepAwake: true,
+  autoDetectStore: true,
   hapticIntensity: 'off',
   hapticFeedback: false,
   hapticMigrated: true,

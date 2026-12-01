@@ -12,6 +12,7 @@ import {
   LayoutGrid,
   Loader2,
   Lock,
+  MapPin,
   Moon,
   Palette,
   RefreshCw,
@@ -44,6 +45,7 @@ import { ACCENT_LIST, getAccent } from '../utils/accentTheme';
 import { BiometricService } from '../services/BiometricService';
 import { HapticService } from '../services/HapticService';
 import { StorageService } from '../services/StorageService';
+import { LocationService } from '../services/LocationService';
 import { AvailableUpdate, UpdateService } from '../services/UpdateService';
 import { SecurityLockModal } from './SecurityLockModal';
 import { BrandLogo } from './BrandLogo';
@@ -78,6 +80,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
 }) => {
   const [biometryInfo, setBiometryInfo] = useState('Vérification...');
   const [biometryAvailable, setBiometryAvailable] = useState(false);
+  const [locationPerm, setLocationPerm] = useState<'granted' | 'prompt' | 'denied'>('prompt');
   const [showPinSetup, setShowPinSetup] = useState(false);
   const [advancedOpen, setAdvancedOpen] = useState(false);
   const [autoBackupInfo, setAutoBackupInfo] = useState<{
@@ -135,6 +138,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
       setBiometryInfo(info.label);
     });
     StorageService.getAutoBackupInfo().then(setAutoBackupInfo);
+    LocationService.checkPermissionStatus().then(setLocationPerm);
   }, []);
 
   const showToast = (msg: string) => {
@@ -778,6 +782,48 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                         accentColor={settings.accentColor}
                         label="Empêcher la mise en veille"
                       />
+                    </div>
+
+                    <div className="p-4 space-y-2.5">
+                      <div className="flex items-center justify-between gap-3">
+                        <div className="flex items-center gap-3 min-w-0">
+                          <IconBadge bg="bg-sky-500/15 text-sky-600 dark:text-sky-400">
+                            <MapPin className="w-4 h-4" strokeWidth={2} />
+                          </IconBadge>
+                          <div className="min-w-0">
+                            <span className="block font-bold text-sm text-zinc-900 dark:text-white">
+                              Détection auto du magasin
+                            </span>
+                            <span className="block text-xs text-zinc-500 dark:text-zinc-400 hc-muted">
+                              Local hors-ligne + OpenStreetMap en ligne
+                            </span>
+                          </div>
+                        </div>
+                        <ToggleSwitch
+                          checked={settings.autoDetectStore !== false}
+                          onChange={(v) => toggleSetting('autoDetectStore', v)}
+                          accentColor={settings.accentColor}
+                          label="Détection automatique du magasin"
+                        />
+                      </div>
+
+                      {settings.autoDetectStore !== false && locationPerm !== 'granted' && (
+                        <button
+                          type="button"
+                          onClick={async () => {
+                            const ok = await LocationService.requestLocationPermission();
+                            setLocationPerm(ok ? 'granted' : 'denied');
+                            showToast(
+                              ok
+                                ? 'Localisation autorisée pour détecter vos magasins.'
+                                : 'Autorisez la localisation dans les réglages du téléphone.'
+                            );
+                          }}
+                          className="w-full py-2.5 px-3 rounded-xl bg-[#F3F1EC] dark:bg-[#111113] border border-zinc-200/80 dark:border-zinc-800 text-xs font-bold text-zinc-800 dark:text-zinc-100 active:scale-[0.99] transition-transform"
+                        >
+                          Autoriser la localisation pour le démarrage
+                        </button>
+                      )}
                     </div>
 
                     <div className="p-4 space-y-3">
