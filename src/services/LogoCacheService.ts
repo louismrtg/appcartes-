@@ -24,11 +24,16 @@ function blobToDataUrl(blob: Blob): Promise<string> {
   });
 }
 
+function isUsablePreferredUrl(url?: string | null): url is string {
+  if (!url) return false;
+  return !url.toLowerCase().includes('logo.clearbit.com');
+}
+
 class LogoCacheServiceImpl {
   getDirectLogoUrls(domain: string, preferredUrl?: string | null): string[] {
     const cleanDomain = domain.trim().toLowerCase();
     const urls: string[] = [];
-    if (preferredUrl) urls.push(preferredUrl);
+    if (isUsablePreferredUrl(preferredUrl)) urls.push(preferredUrl);
     if (cleanDomain) {
       urls.push(`https://www.google.com/s2/favicons?domain=${cleanDomain}&sz=256`);
       urls.push(`https://icon.horse/icon/${cleanDomain}`);
@@ -67,7 +72,7 @@ class LogoCacheServiceImpl {
 
     const task = (async () => {
       const corsCandidates = [
-        explicitUrl,
+        isUsablePreferredUrl(explicitUrl) ? explicitUrl : null,
         `https://icon.horse/icon/${key}`,
       ].filter((u): u is string => Boolean(u));
 
@@ -132,13 +137,16 @@ class LogoCacheServiceImpl {
       return raw
         .filter((item) => item.name && item.domain)
         .slice(0, 8)
-        .map((item) => ({
-          name: item.name!.trim(),
-          domain: item.domain!.trim().toLowerCase(),
-          logoUrl:
-            item.logo ||
-            `https://icon.horse/icon/${item.domain!.trim().toLowerCase()}`,
-        }));
+        .map((item) => {
+          const cleanDomain = item.domain!.trim().toLowerCase();
+          return {
+            name: item.name!.trim(),
+            domain: cleanDomain,
+            logoUrl: isUsablePreferredUrl(item.logo)
+              ? item.logo
+              : `https://www.google.com/s2/favicons?domain=${cleanDomain}&sz=256`,
+          };
+        });
     } catch {
       return [];
     }

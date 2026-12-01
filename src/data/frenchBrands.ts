@@ -11,25 +11,249 @@ type BrandTuple = [
   defaultFormat?: BarcodeFormat,
   textColor?: string,
   extraKeywords?: string[],
+  aliases?: string[],
 ];
+
+/**
+ * Logos vectoriels SVG et PNG HD embarqués dans public/logos/.
+ * Vérifiés hors-ligne sans aucune dépendance réseau.
+ */
+const LOCAL_LOGO_FILES: Record<string, string> = {
+  'leclerc': 'leclerc.svg',
+  'carrefour': 'carrefour.svg',
+  'intermarche': 'intermarche.svg',
+  'super-u': 'super-u.svg',
+  'auchan': 'auchan.svg',
+  'lidl': 'lidl.svg',
+  'aldi': 'aldi.svg',
+  'monoprix': 'monoprix.svg',
+  'franprix': 'franprix.svg',
+  'casino': 'casino.svg',
+  'cora': 'cora.svg',
+  'picard': 'picard.png',
+  'grand-frais': 'grand-frais.png',
+  'biocoop': 'biocoop.svg',
+  'naturalia': 'naturalia.svg',
+  'action': 'action.svg',
+  'gifi': 'gifi.png',
+  'metro': 'metro.svg',
+  'hema': 'hema.svg',
+  'normal': 'normal.svg',
+  'leroy-merlin': 'leroy-merlin.svg',
+  'castorama': 'castorama.svg',
+  'brico-depot': 'brico-depot.svg',
+  'bricomarche': 'bricomarche.svg',
+  'mr-bricolage': 'mr-bricolage.svg',
+  'weldom': 'weldom.svg',
+  'jardiland': 'jardiland.png',
+  'truffaut': 'truffaut.png',
+  'gamm-vert': 'gamm-vert.png',
+  'ikea': 'ikea.svg',
+  'conforama': 'conforama.svg',
+  'but': 'but.svg',
+  'maisons-du-monde': 'maisons-du-monde.svg',
+  'la-redoute': 'la-redoute.svg',
+  'jysk': 'jysk.svg',
+  'decathlon': 'decathlon.svg',
+  'intersport': 'intersport.svg',
+  'sport-2000': 'sport-2000.png',
+  'go-sport': 'go-sport.svg',
+  'nike': 'nike.svg',
+  'adidas': 'adidas.svg',
+  'cultura': 'cultura.svg',
+  'fnac': 'fnac.svg',
+  'darty': 'darty.svg',
+  'boulanger': 'boulanger.svg',
+  'micromania': 'micromania.png',
+  'nature-decouvertes': 'nature-decouvertes.png',
+  'pathe': 'pathe.png',
+  'ugc': 'ugc.png',
+  'ldlc': 'ldlc.png',
+  'basic-fit': 'basic-fit.png',
+  'kiabi': 'kiabi.svg',
+  'hm': 'hm.svg',
+  'zara': 'zara.svg',
+  'primark': 'primark.svg',
+  'c-and-a': 'c-and-a.svg',
+  'mango': 'mango.svg',
+  'uniqlo': 'uniqlo.svg',
+  'celio': 'celio.png',
+  'etam': 'etam.png',
+  'camaieu': 'camaieu.png',
+  'galeries-lafayette': 'galeries-lafayette.png',
+  'sephora': 'sephora.svg',
+  'marionnaud': 'marionnaud.svg',
+  'nocibe': 'nocibe.svg',
+  'yves-rocher': 'yves-rocher.svg',
+  'kiko': 'kiko.png',
+  'rituals': 'rituals.png',
+  'lush': 'lush.png',
+  'krys': 'krys.png',
+  'afflelou': 'afflelou.png',
+  'norauto': 'norauto.svg',
+  'feu-vert': 'feu-vert.png',
+  'speedy': 'speedy.png',
+  'midas': 'midas.png',
+  'carglass': 'carglass.svg',
+  'totalenergies': 'totalenergies.svg',
+  'esso': 'esso.svg',
+  'shell': 'shell.svg',
+  'sncf': 'sncf.png',
+  'air-france': 'air-france.svg',
+  'accor': 'accor.png',
+  'b-and-b': 'b-and-b.svg',
+  'mcdonalds': 'mcdonalds.svg',
+  'burger-king': 'burger-king.svg',
+  'kfc': 'kfc.svg',
+  'starbucks': 'starbucks.svg',
+  'paul': 'paul.png',
+  'quick': 'quick.svg',
+  'dominos': 'dominos.svg',
+};
+
+/**
+ * Redirection des anciens brandId fusionnés (cartes déjà enregistrées chez l'utilisateur).
+ */
+export const LEGACY_BRAND_ID_MAP: Record<string, string> = {
+  'carrefour-market': 'carrefour',
+  'carrefour-city': 'carrefour',
+  'hyper-u': 'super-u',
+  'u-express': 'super-u',
+  'ibis': 'accor',
+};
 
 const RAW_BRANDS: BrandTuple[] = [
   // Grande Distribution & Alimentaire
-  ['leclerc', 'E.Leclerc', 'e.leclerc', 'Supermarchés', 'folder-supermarches', '#0055A4', '#00356B', 'EAN_13', '#FFFFFF', ['leclerc', 'drive', 'ticket']],
-  ['carrefour', 'Carrefour', 'carrefour.fr', 'Supermarchés', 'folder-supermarches', '#004E9E', '#C8102E', 'EAN_13', '#FFFFFF', ['club']],
-  ['carrefour-market', 'Carrefour Market', 'carrefour.fr', 'Supermarchés', 'folder-supermarches', '#B91C1C', '#004E9E', 'EAN_13', '#FFFFFF', ['market']],
-  ['carrefour-city', 'Carrefour City', 'carrefour.fr', 'Supermarchés', 'folder-supermarches', '#1D4ED8', '#0F172A', 'EAN_13', '#FFFFFF', ['city']],
-  ['intermarche', 'Intermarché', 'intermarche.com', 'Supermarchés', 'folder-supermarches', '#C8102E', '#7F1D1D', 'EAN_13', '#FFFFFF', ['mousquetaires']],
-  ['super-u', 'Super U', 'coursesu.com', 'Supermarchés', 'folder-supermarches', '#0066B3', '#003D6B', 'EAN_13', '#FFFFFF', ['cooperative u', 'carte u']],
-  ['hyper-u', 'Hyper U', 'coursesu.com', 'Supermarchés', 'folder-supermarches', '#00569E', '#B91C1C', 'EAN_13', '#FFFFFF', ['cooperative u', 'u']],
-  ['u-express', 'U Express', 'coursesu.com', 'Supermarchés', 'folder-supermarches', '#0284C7', '#0F172A', 'EAN_13', '#FFFFFF', ['magasins u']],
-  ['auchan', 'Auchan', 'auchan.fr', 'Supermarchés', 'folder-supermarches', '#E0001B', '#881337', 'EAN_13', '#FFFFFF', ['waaoh']],
-  ['lidl', 'Lidl Plus', 'lidl.fr', 'Supermarchés', 'folder-supermarches', '#0050AA', '#00306B', 'QR_CODE', '#FFFFFF', ['lidl']],
+  [
+    'leclerc',
+    'E.Leclerc',
+    'e.leclerc',
+    'Supermarchés',
+    'folder-supermarches',
+    '#0055A4',
+    '#00356B',
+    'EAN_13',
+    '#FFFFFF',
+    ['leclerc', 'drive', 'ticket'],
+    [
+      'Leclerc',
+      'E.Leclerc Drive',
+      'E.Leclerc Express',
+      'Leclerc Express',
+      'Leclerc Drive',
+      'Espace Culturel E.Leclerc',
+      'Brico E.Leclerc',
+    ],
+  ],
+  [
+    'carrefour',
+    'Carrefour',
+    'carrefour.fr',
+    'Supermarchés',
+    'folder-supermarches',
+    '#004E9E',
+    '#C8102E',
+    'EAN_13',
+    '#FFFFFF',
+    ['club'],
+    [
+      'Carrefour Market',
+      'Carrefour City',
+      'Carrefour Contact',
+      'Carrefour Express',
+      'Carrefour Drive',
+      'Carrefour Bio',
+      'Carrefour Montagne',
+      'Carrefour Proximité',
+    ],
+  ],
+  [
+    'intermarche',
+    'Intermarché',
+    'intermarche.com',
+    'Supermarchés',
+    'folder-supermarches',
+    '#C8102E',
+    '#7F1D1D',
+    'EAN_13',
+    '#FFFFFF',
+    ['mousquetaires'],
+    [
+      'Intermarché Super',
+      'Intermarché Hyper',
+      'Intermarché Express',
+      'Intermarché Contact',
+      'Intermarché Drive',
+    ],
+  ],
+  [
+    'super-u',
+    'Magasins U',
+    'coursesu.com',
+    'Supermarchés',
+    'folder-supermarches',
+    '#0066B3',
+    '#003D6B',
+    'EAN_13',
+    '#FFFFFF',
+    ['cooperative u', 'carte u', 'magasins-u.com'],
+    ['Super U', 'Hyper U', 'U Express', 'Utile', 'Courses U', 'Marché U', 'U Drive'],
+  ],
+  [
+    'auchan',
+    'Auchan',
+    'auchan.fr',
+    'Supermarchés',
+    'folder-supermarches',
+    '#E0001B',
+    '#881337',
+    'EAN_13',
+    '#FFFFFF',
+    ['waaoh'],
+    ['Auchan Supermarché', 'Auchan Hypermarché', 'Auchan Drive', 'My Auchan', 'Auchan Piéton', 'Auchan City'],
+  ],
+  [
+    'lidl',
+    'Lidl',
+    'lidl.fr',
+    'Supermarchés',
+    'folder-supermarches',
+    '#0050AA',
+    '#00306B',
+    'QR_CODE',
+    '#FFFFFF',
+    ['lidl plus'],
+    ['Lidl Plus'],
+  ],
   ['aldi', 'Aldi', 'aldi.fr', 'Supermarchés', 'folder-supermarches', '#002F6C', '#005596', 'EAN_13', '#FFFFFF', ['discount']],
-  ['monoprix', 'Monoprix', 'monoprix.fr', 'Supermarchés', 'folder-supermarches', '#D91A2A', '#7F1D1D', 'EAN_13', '#FFFFFF', ['monop']],
+  [
+    'monoprix',
+    'Monoprix',
+    'monoprix.fr',
+    'Supermarchés',
+    'folder-supermarches',
+    '#D91A2A',
+    '#7F1D1D',
+    'EAN_13',
+    '#FFFFFF',
+    ['monop'],
+    ["Monop'", "Monop'daily", "Monop'station", "Monop'beauty"],
+  ],
   ['franprix', 'Franprix', 'franprix.fr', 'Supermarchés', 'folder-supermarches', '#EA580C', '#9A3412', 'EAN_13', '#FFFFFF', ['bibi']],
-  ['casino', 'Casino', 'casino.fr', 'Supermarchés', 'folder-supermarches', '#15803D', '#064E3B', 'EAN_13', '#FFFFFF', ['geant']],
-  ['cora', 'Cora', 'coradrive.fr', 'Supermarchés', 'folder-supermarches', '#1D4ED8', '#1E3A8A', 'EAN_13', '#FFFFFF', ['hypermarche']],
+  [
+    'casino',
+    'Casino',
+    'casino.fr',
+    'Supermarchés',
+    'folder-supermarches',
+    '#15803D',
+    '#064E3B',
+    'EAN_13',
+    '#FFFFFF',
+    ['geant'],
+    ['Géant Casino', 'Casino Shop', 'Casino Supermarché', 'Petit Casino', 'Vival', 'Spar'],
+  ],
+  ['cora', 'Cora', 'cora.fr', 'Supermarchés', 'folder-supermarches', '#1D4ED8', '#1E3A8A', 'EAN_13', '#FFFFFF', ['hypermarche']],
   ['match', 'Supermarchés Match', 'match.fr', 'Supermarchés', 'folder-supermarches', '#DC2626', '#7F1D1D', 'EAN_13', '#FFFFFF', ['match']],
   ['picard', 'Picard', 'picard.fr', 'Alimentaire', 'folder-supermarches', '#0F2B46', '#1E3A5F', 'EAN_13', '#FFFFFF', ['surgeles']],
   ['grand-frais', 'Grand Frais', 'grandfrais.com', 'Alimentaire', 'folder-supermarches', '#15803D', '#14532D', 'EAN_13', '#FFFFFF', ['marche', 'primeur']],
@@ -55,7 +279,19 @@ const RAW_BRANDS: BrandTuple[] = [
   ['leroy-merlin', 'Leroy Merlin', 'leroymerlin.fr', 'Bricolage', 'folder-bricolage', '#589C12', '#3F6212', 'EAN_13', '#FFFFFF', ['carte maison']],
   ['castorama', 'Castorama', 'castorama.fr', 'Bricolage', 'folder-bricolage', '#0078D7', '#004A8F', 'EAN_13', '#FFFFFF', ['casto']],
   ['brico-depot', 'Brico Dépôt', 'bricodepot.fr', 'Bricolage', 'folder-bricolage', '#DC2626', '#7F1D1D', 'CODE_128', '#FFFFFF', ['depot']],
-  ['bricomarche', 'Bricomarché', 'bricomarche.com', 'Bricolage', 'folder-bricolage', '#B91C1C', '#1E293B', 'EAN_13', '#FFFFFF', ['mousquetaires']],
+  [
+    'bricomarche',
+    'Bricomarché',
+    'bricomarche.com',
+    'Bricolage',
+    'folder-bricolage',
+    '#B91C1C',
+    '#1E293B',
+    'EAN_13',
+    '#FFFFFF',
+    ['mousquetaires'],
+    ['Bricomarché', 'Bricocash', 'Brico Cash'],
+  ],
   ['bricorama', 'Bricorama', 'bricorama.fr', 'Bricolage', 'folder-bricolage', '#EA580C', '#9A3412', 'EAN_13', '#FFFFFF', ['bricolage']],
   ['mr-bricolage', 'Mr.Bricolage', 'mr-bricolage.fr', 'Bricolage', 'folder-bricolage', '#B91C1C', '#1F2937', 'EAN_13', '#FFFFFF', ['bricolage']],
   ['weldom', 'Weldom', 'weldom.fr', 'Bricolage', 'folder-bricolage', '#E11D48', '#1E293B', 'EAN_13', '#FFFFFF', ['adeo']],
@@ -90,15 +326,15 @@ const RAW_BRANDS: BrandTuple[] = [
   ['nike', 'Nike', 'nike.com', 'Sport', 'folder-sport', '#111827', '#000000', 'QR_CODE', '#FFFFFF', ['member']],
   ['adidas', 'Adidas', 'adidas.fr', 'Sport', 'folder-sport', '#0F172A', '#000000', 'QR_CODE', '#FFFFFF', ['adiclub']],
   ['cultura', 'Cultura', 'cultura.com', 'Culture', 'folder-sport', '#0284C7', '#1E3A8A', 'EAN_13', '#FFFFFF', ['livres', 'loisirs']],
-  ['fnac', 'Fnac', 'fnac.com', 'Tech & Culture', 'folder-sport', '#C58B00', '#78350F', 'EAN_13', '#FFFFFF', ['fnac+', 'livres']],
+  ['fnac', 'Fnac', 'fnac.com', 'Tech & Culture', 'folder-sport', '#C58B00', '#78350F', 'EAN_13', '#FFFFFF', ['livres'], ['Fnac+', 'Fnac Connect']],
   ['darty', 'Darty', 'darty.com', 'Tech & Maison', 'folder-sport', '#D81E05', '#7F1D1D', 'EAN_13', '#FFFFFF', ['electromenager']],
   ['boulanger', 'Boulanger', 'boulanger.com', 'Tech & Maison', 'folder-sport', '#EA580C', '#9A3412', 'EAN_13', '#FFFFFF', ['club']],
   ['micromania', 'Micromania-Zing', 'micromania.fr', 'Jeux vidéo', 'folder-sport', '#1D4ED8', '#0F172A', 'EAN_13', '#FFFFFF', ['megacarte']],
   ['nature-decouvertes', 'Nature & Découvertes', 'natureetdecouvertes.com', 'Loisirs', 'folder-sport', '#4D7C0F', '#14532D', 'EAN_13', '#FFFFFF', ['cadeaux']],
-  ['pathe', 'Pathé Cinémas', 'pathe.fr', 'Cinéma', 'folder-sport', '#B45309', '#451A03', 'QR_CODE', '#FFFFFF', ['cinepass']],
+  ['pathe', 'Pathé Cinémas', 'pathe.fr', 'Cinéma', 'folder-sport', '#B45309', '#451A03', 'QR_CODE', '#FFFFFF', ['cinepass'], ['Pathé', 'Gaumont', 'Pathé Gaumont', 'Cinémas Pathé']],
   ['ugc', 'UGC Illimité', 'ugc.fr', 'Cinéma', 'folder-sport', '#1E40AF', '#0F172A', 'CODE_128', '#FFFFFF', ['cinema']],
   ['cgr', 'CGR Cinémas', 'cgrcinemas.fr', 'Cinéma', 'folder-sport', '#B91C1C', '#450A0A', 'QR_CODE', '#FFFFFF', ['cinema']],
-  ['king-jouet', 'King Jouet', 'king-jouet.com', 'Jouets', 'folder-sport', '#2563EB', '#1E3A8A', 'EAN_13', '#FFFFFF', ['jouets']],
+  ['king-jouet', 'King Jouet', 'king-jouet.com', 'Jouets', 'folder-sport', '#2563EB', '#1E3A8A', 'EAN_13', '#FFFFFF', ['jouets'], ['Maxi Toys']],
   ['joueclub', 'JouéClub', 'joueclub.fr', 'Jouets', 'folder-sport', '#0369A1', '#0C4A6E', 'EAN_13', '#FFFFFF', ['jouets']],
   ['ldlc', 'LDLC', 'ldlc.com', 'High-Tech', 'folder-sport', '#0055A4', '#0F172A', 'CODE_128', '#FFFFFF', ['informatique']],
   ['basic-fit', 'Basic-Fit', 'basic-fit.com', 'Fitness', 'folder-sport', '#EA580C', '#7C2D12', 'QR_CODE', '#FFFFFF', ['salle de sport', 'musculation']],
@@ -118,7 +354,7 @@ const RAW_BRANDS: BrandTuple[] = [
   ['zara', 'Zara', 'zara.com', 'Mode', 'folder-mode', '#18181B', '#09090B', 'QR_CODE', '#FFFFFF', ['mode']],
   ['primark', 'Primark', 'primark.com', 'Mode', 'folder-mode', '#0284C7', '#0C4A6E', 'QR_CODE', '#FFFFFF', ['vetements']],
   ['c-and-a', 'C&A', 'c-and-a.com', 'Mode', 'folder-mode', '#DC2626', '#7F1D1D', 'QR_CODE', '#FFFFFF', ['vetements']],
-  ['mango', 'Mango', 'shop.mango.com', 'Mode', 'folder-mode', '#18181B', '#09090B', 'QR_CODE', '#FFFFFF', ['mode']],
+  ['mango', 'Mango', 'mango.com', 'Mode', 'folder-mode', '#18181B', '#09090B', 'QR_CODE', '#FFFFFF', ['mode']],
   ['bershka', 'Bershka', 'bershka.com', 'Mode', 'folder-mode', '#111827', '#000000', 'QR_CODE', '#FFFFFF', ['mode']],
   ['pull-and-bear', 'Pull&Bear', 'pullandbear.com', 'Mode', 'folder-mode', '#1E293B', '#0F172A', 'QR_CODE', '#FFFFFF', ['mode']],
   ['stradivarius', 'Stradivarius', 'stradivarius.com', 'Mode', 'folder-mode', '#27272A', '#09090B', 'QR_CODE', '#FFFFFF', ['mode']],
@@ -135,7 +371,7 @@ const RAW_BRANDS: BrandTuple[] = [
   ['promod', 'Promod', 'promod.fr', 'Mode Femme', 'folder-mode', '#3F3F46', '#18181B', 'EAN_13', '#FFFFFF', ['femme']],
   ['camaieu', 'Camaïeu', 'camaieu.fr', 'Mode Femme', 'folder-mode', '#9F1239', '#4C0519', 'EAN_13', '#FFFFFF', ['femme']],
   ['okaidi', 'Okaïdi', 'okaidi.fr', 'Enfants', 'folder-mode', '#0284C7', '#0C4A6E', 'EAN_13', '#FFFFFF', ['enfants']],
-  ['orchestra', 'Orchestra', 'shop-orchestra.com', 'Enfants', 'folder-mode', '#D97706', '#78350F', 'EAN_13', '#FFFFFF', ['club', 'bebe']],
+  ['orchestra', 'Orchestra', 'orchestra.fr', 'Enfants', 'folder-mode', '#D97706', '#78350F', 'EAN_13', '#FFFFFF', ['club', 'bebe']],
   ['galeries-lafayette', 'Galeries Lafayette', 'galerieslafayette.com', 'Grands Magasins', 'folder-mode', '#18181B', '#09090B', 'EAN_13', '#FFFFFF', ['mes galeries']],
   ['printemps', 'Printemps', 'printemps.com', 'Grands Magasins', 'folder-mode', '#27272A', '#09090B', 'EAN_13', '#FFFFFF', ['club']],
   ['besson', 'Besson Chaussures', 'besson-chaussures.com', 'Chaussures', 'folder-mode', '#1E293B', '#0F172A', 'EAN_13', '#FFFFFF', ['chaussures']],
@@ -169,17 +405,88 @@ const RAW_BRANDS: BrandTuple[] = [
   ['euromaster', 'Euromaster', 'euromaster.fr', 'Auto', 'folder-auto', '#0284C7', '#0C4A6E', 'CODE_128', '#FFFFFF', ['pneus']],
   ['carglass', 'Carglass', 'carglass.fr', 'Auto', 'folder-auto', '#DC2626', '#7F1D1D', 'CODE_128', '#FFFFFF', ['pare-brise']],
   ['idfm', 'Île-de-France Mobilités', 'iledefrance-mobilites.fr', 'Transport', 'folder-auto', '#0284C7', '#1E3A8A', 'QR_CODE', '#FFFFFF', ['navigo', 'ratp', 'metro']],
-  ['totalenergies', 'TotalEnergies', 'totalenergies.fr', 'Carburant', 'folder-auto', '#DC2626', '#1D4ED8', 'CODE_128', '#FFFFFF', ['total', 'club', 'essence']],
+  [
+    'totalenergies',
+    'TotalEnergies',
+    'totalenergies.fr',
+    'Carburant',
+    'folder-auto',
+    '#DC2626',
+    '#1D4ED8',
+    'CODE_128',
+    '#FFFFFF',
+    ['club', 'essence'],
+    ['Total', 'Total Access', 'TotalEnergies Access'],
+  ],
   ['esso', 'Esso', 'esso.fr', 'Carburant', 'folder-auto', '#DC2626', '#1E3A8A', 'EAN_13', '#FFFFFF', ['extras', 'carburant']],
   ['shell', 'Shell', 'shell.fr', 'Carburant', 'folder-auto', '#B91C1C', '#78350F', 'CODE_128', '#FFFFFF', ['carburant']],
   ['avia', 'AVIA', 'avia-france.fr', 'Carburant', 'folder-auto', '#DC2626', '#7F1D1D', 'CODE_128', '#FFFFFF', ['station']],
-  ['ulys', 'Vinci Autoroutes (Ulys)', 'ulys.vinci-autoroutes.com', 'Mobilité', 'folder-auto', '#0369A1', '#0F172A', 'CODE_128', '#FFFFFF', ['telepeage']],
-  ['sncf', 'SNCF Connect', 'sncf-connect.com', 'Transport', 'folder-auto', '#6D28D9', '#3B0764', 'QR_CODE', '#FFFFFF', ['train', 'avantage']],
-  ['air-france', 'Air France (Flying Blue)', 'airfrance.fr', 'Transport', 'folder-auto', '#002157', '#001133', 'QR_CODE', '#FFFFFF', ['avion']],
-  ['accor', 'Accor Live Limitless', 'all.accor.com', 'Hôtels', 'folder-auto', '#1E293B', '#0F172A', 'QR_CODE', '#FFFFFF', ['all', 'hotel']],
-  ['ibis', 'Ibis Hotels', 'ibis.accor.com', 'Hôtels', 'folder-auto', '#DC2626', '#7F1D1D', 'QR_CODE', '#FFFFFF', ['hotel']],
+  ['ulys', 'Vinci Autoroutes (Ulys)', 'ulys.com', 'Mobilité', 'folder-auto', '#0369A1', '#0F172A', 'CODE_128', '#FFFFFF', ['telepeage']],
+  [
+    'sncf',
+    'SNCF Connect',
+    'sncf-connect.com',
+    'Transport',
+    'folder-auto',
+    '#6D28D9',
+    '#3B0764',
+    'QR_CODE',
+    '#FFFFFF',
+    ['train', 'avantage'],
+    ['SNCF', 'TGV INOUI', 'OUIGO'],
+  ],
+  [
+    'air-france',
+    'Air France (Flying Blue)',
+    'airfrance.fr',
+    'Transport',
+    'folder-auto',
+    '#002157',
+    '#001133',
+    'QR_CODE',
+    '#FFFFFF',
+    ['avion'],
+    ['Air France', 'Flying Blue', 'KLM'],
+  ],
+  [
+    'accor',
+    'Accor Live Limitless',
+    'accor.com',
+    'Hôtels',
+    'folder-auto',
+    '#1E293B',
+    '#0F172A',
+    'QR_CODE',
+    '#FFFFFF',
+    ['hotel'],
+    [
+      'Accor',
+      'ALL - Accor Live Limitless',
+      'Ibis',
+      'Ibis Hotels',
+      'Ibis Budget',
+      'Ibis Styles',
+      'Novotel',
+      'Mercure',
+      'Pullman',
+      'Sofitel',
+      'Adagio',
+    ],
+  ],
   ['b-and-b', 'B&B Hotels', 'hotel-bb.com', 'Hôtels', 'folder-auto', '#0284C7', '#0C4A6E', 'QR_CODE', '#FFFFFF', ['hotel']],
-  ['mcdonalds', "McDonald's", 'mcdonalds.fr', 'Restauration', 'folder-auto', '#15803D', '#052E16', 'QR_CODE', '#FFFFFF', ['mcdo']],
+  [
+    'mcdonalds',
+    "McDonald's",
+    'mcdonalds.fr',
+    'Restauration',
+    'folder-auto',
+    '#15803D',
+    '#052E16',
+    'QR_CODE',
+    '#FFFFFF',
+    ['mcdo'],
+    ['McDo', 'McDonalds'],
+  ],
   ['burger-king', 'Burger King', 'burgerking.fr', 'Restauration', 'folder-auto', '#C2410C', '#7C2D12', 'QR_CODE', '#FFFFFF', ['king', 'bk']],
   ['kfc', 'KFC France', 'kfc.fr', 'Restauration', 'folder-auto', '#B91C1C', '#450A0A', 'QR_CODE', '#FFFFFF', ['poulet']],
   ['starbucks', 'Starbucks', 'starbucks.fr', 'Restauration', 'folder-auto', '#047857', '#022C22', 'QR_CODE', '#FFFFFF', ['cafe']],
@@ -207,6 +514,7 @@ export const FRENCH_BRANDS: FrenchBrand[] = RAW_BRANDS.map(
     defaultFormat = 'EAN_13',
     textColor = '#FFFFFF',
     extraKeywords = [],
+    aliases = [],
   ]) => ({
     id,
     name,
@@ -217,10 +525,70 @@ export const FRENCH_BRANDS: FrenchBrand[] = RAW_BRANDS.map(
     secondaryColor,
     textColor,
     defaultFormat,
-    keywords: [name.toLowerCase(), domain.toLowerCase(), category.toLowerCase(), ...extraKeywords],
+    aliases: aliases.length > 0 ? aliases : undefined,
+    localLogo: LOCAL_LOGO_FILES[id],
+    keywords: Array.from(
+      new Set([
+        name.toLowerCase(),
+        domain.toLowerCase(),
+        category.toLowerCase(),
+        ...extraKeywords.map((k) => k.toLowerCase()),
+        ...aliases.map((a) => a.toLowerCase()),
+      ])
+    ),
   })
 );
 
+function normalizeKey(raw: string): string {
+  return raw
+    .trim()
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '');
+}
+
 export function findBrandById(brandId: string): FrenchBrand | undefined {
-  return FRENCH_BRANDS.find((b) => b.id === brandId);
+  const canonicalId = LEGACY_BRAND_ID_MAP[brandId] ?? brandId;
+  return FRENCH_BRANDS.find((b) => b.id === canonicalId);
+}
+
+export function findBrandForCard(
+  brandName: string,
+  domain?: string,
+  brandId?: string
+): FrenchBrand | undefined {
+  if (brandId) {
+    const byId = findBrandById(brandId);
+    if (byId) return byId;
+  }
+
+  const cleanDomain = (domain || '').trim().toLowerCase().replace(/^www\./, '');
+  if (cleanDomain) {
+    const byDomain = FRENCH_BRANDS.find(
+      (b) => b.domain.toLowerCase().replace(/^www\./, '') === cleanDomain
+    );
+    if (byDomain) return byDomain;
+  }
+
+  const normName = normalizeKey(brandName || '');
+  if (!normName) return undefined;
+
+  return FRENCH_BRANDS.find(
+    (b) =>
+      normalizeKey(b.name) === normName ||
+      Boolean(b.aliases?.some((a) => normalizeKey(a) === normName))
+  );
+}
+
+export function getLocalLogoUrl(
+  brandName: string,
+  domain?: string,
+  brandId?: string
+): string | null {
+  const brand = findBrandForCard(brandName, domain, brandId);
+  if (!brand?.localLogo) return null;
+  const rawBase =
+    (import.meta as { env?: { BASE_URL?: string } }).env?.BASE_URL || './';
+  const base = rawBase.replace(/\/+$/, '');
+  return `${base || '.'}/logos/${brand.localLogo}`;
 }

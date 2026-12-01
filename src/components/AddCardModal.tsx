@@ -122,13 +122,20 @@ export const AddCardModal: React.FC<AddCardModalProps> = ({
   const manualInputRef = useRef<HTMLInputElement | null>(null);
 
   const filteredLocalBrands = useMemo(() => {
-    const q = brandQuery.trim().toLowerCase();
+    const normalizeSearch = (raw: string) =>
+      raw
+        .trim()
+        .toLowerCase()
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '');
+    const q = normalizeSearch(brandQuery);
     if (!q) return FRENCH_BRANDS;
     return FRENCH_BRANDS.filter(
       (b) =>
-        b.name.toLowerCase().includes(q) ||
-        b.category.toLowerCase().includes(q) ||
-        b.keywords.some((kw) => kw.includes(q))
+        normalizeSearch(b.name).includes(q) ||
+        normalizeSearch(b.category).includes(q) ||
+        Boolean(b.aliases?.some((alias) => normalizeSearch(alias).includes(q))) ||
+        b.keywords.some((kw) => normalizeSearch(kw).includes(q))
     );
   }, [brandQuery]);
 
@@ -171,7 +178,9 @@ export const AddCardModal: React.FC<AddCardModalProps> = ({
     setBarcodeFormat(brand.defaultFormat);
     setPrimaryColor(brand.primaryColor);
     setSecondaryColor(brand.secondaryColor);
-    LogoCacheService.cacheLogo(brand.domain);
+    if (!brand.localLogo) {
+      LogoCacheService.cacheLogo(brand.domain);
+    }
 
     const matchingFolder = folders.find((f) => f.id === brand.defaultFolderId);
     if (!defaultFolderId && matchingFolder) {
@@ -283,7 +292,7 @@ export const AddCardModal: React.FC<AddCardModalProps> = ({
       const knownBrand = findBrandById(brandId);
       const resolvedDomain = domain || knownBrand?.domain || '';
 
-      if (resolvedDomain) {
+      if (resolvedDomain && !knownBrand?.localLogo) {
         await LogoCacheService.cacheLogo(resolvedDomain).catch(() => {});
       }
 
@@ -430,7 +439,12 @@ export const AddCardModal: React.FC<AddCardModalProps> = ({
                       onClick={() => handleSelectLocalBrand(brand)}
                       className="p-3 rounded-2xl surface-card flex items-center gap-3 text-left transition-transform active:scale-[0.98]"
                     >
-                      <BrandLogo brandName={brand.name} domain={brand.domain} size="sm" />
+                      <BrandLogo
+                        brandId={brand.id}
+                        brandName={brand.name}
+                        domain={brand.domain}
+                        size="sm"
+                      />
                       <div className="min-w-0">
                         <p className="font-semibold text-sm text-zinc-900 dark:text-zinc-50 truncate">
                           {brand.name}
@@ -502,7 +516,7 @@ export const AddCardModal: React.FC<AddCardModalProps> = ({
         {step === 2 && (
           <div className="flex-1 overflow-y-auto p-5 space-y-4">
             <div className="p-4 rounded-2xl surface-card flex items-center gap-3">
-              <BrandLogo brandName={brandName} domain={domain} size="md" />
+              <BrandLogo brandId={brandId} brandName={brandName} domain={domain} size="md" />
               <div className="min-w-0">
                 <p className="text-[11px] font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
                   Enseigne sélectionnée
@@ -645,7 +659,12 @@ export const AddCardModal: React.FC<AddCardModalProps> = ({
                 }}
               >
                 <div className="relative z-10 flex items-center gap-3 min-w-0">
-                  <BrandLogo brandName={brandName || 'Carte'} domain={domain} size="md" />
+                  <BrandLogo
+                    brandId={brandId}
+                    brandName={brandName || 'Carte'}
+                    domain={domain}
+                    size="md"
+                  />
                   <div className="min-w-0">
                     <p className="text-base font-bold truncate">
                       {customName || brandName || 'Ma carte'}

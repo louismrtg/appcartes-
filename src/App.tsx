@@ -991,6 +991,7 @@ export function App() {
                   <div className="relative z-10 flex items-start justify-between gap-3">
                     <div className="flex items-start gap-3 min-w-0 flex-1">
                       <BrandLogo
+                        brandId={primary.card.brandId}
                         brandName={primary.card.brandName}
                         domain={primary.card.domain}
                         size="md"
@@ -1062,6 +1063,7 @@ export function App() {
                           >
                             <div className="relative z-10 flex items-center gap-3 min-w-0 flex-1">
                               <BrandLogo
+                                brandId={match.card.brandId}
                                 brandName={match.card.brandName}
                                 domain={match.card.domain}
                                 size="sm"
@@ -1172,7 +1174,7 @@ export function App() {
                         background: `linear-gradient(90deg, ${card.primaryColor}, ${card.secondaryColor})`,
                       }}
                     />
-                    <BrandLogo brandName={card.brandName} domain={card.domain} size="sm" />
+                    <BrandLogo brandId={card.brandId} brandName={card.brandName} domain={card.domain} size="sm" />
                     <div className="min-w-0 flex-1">
                       <p className="text-xs sm:text-sm font-bold text-zinc-900 dark:text-white truncate">
                         {card.customName || card.brandName}

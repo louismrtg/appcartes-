@@ -220,7 +220,7 @@ export const CardCheckoutModal: React.FC<CardCheckoutModalProps> = ({
       {!immersive && (
         <header className="relative z-10 px-4 sm:px-6 pt-2 pb-1.5 flex items-center justify-between gap-2 text-white shrink-0">
           <div className="flex items-center gap-2.5 min-w-0">
-            <BrandLogo brandName={card.brandName} domain={card.domain} size="sm" />
+            <BrandLogo brandId={card.brandId} brandName={card.brandName} domain={card.domain} size="sm" />
             <div className="min-w-0">
               <h2 className="text-base sm:text-xl font-bold tracking-tight truncate leading-tight">
                 {card.customName || card.brandName}

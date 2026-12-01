@@ -1,6 +1,6 @@
 import { Capacitor } from '@capacitor/core';
 import { Geolocation } from '@capacitor/geolocation';
-import { findBrandById } from '../data/frenchBrands';
+import { findBrandById, findBrandForCard } from '../data/frenchBrands';
 import { CardLocation, LoyaltyCard } from '../types';
 
 export interface NearbyStoreMatch {
@@ -111,9 +111,16 @@ function buildCardMatchCandidates(card: LoyaltyCard): Array<{ text: string; weig
     brandWords.forEach((w) => pushCandidate(w, 42));
   }
 
-  const known = findBrandById(card.brandId);
+  const known =
+    findBrandById(card.brandId) || findBrandForCard(card.brandName, card.domain);
   if (known) {
     pushCandidate(known.name, 75);
+    known.aliases?.forEach((alias) => {
+      pushCandidate(alias, 74);
+      const normAlias = normalizeText(alias);
+      if (normAlias.startsWith('e ')) pushCandidate(normAlias.slice(2), 68);
+      if (normAlias.startsWith('l ')) pushCandidate(normAlias.slice(2), 65);
+    });
     known.keywords.forEach((kw) => pushCandidate(kw, 40));
   }
 

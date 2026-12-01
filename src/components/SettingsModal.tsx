@@ -547,7 +547,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                         className="p-2.5 rounded-2xl bg-[#F3F1EC] dark:bg-[#111113] flex items-center justify-between gap-2"
                       >
                         <div className="flex items-center gap-2.5 min-w-0">
-                          <BrandLogo brandName={card.brandName} domain={card.domain} size="sm" />
+                          <BrandLogo brandId={card.brandId} brandName={card.brandName} domain={card.domain} size="sm" />
                           <div className="min-w-0">
                             <p className="text-sm font-bold text-zinc-900 dark:text-white truncate">
                               {card.customName}
@@ -871,6 +871,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                                     >
                                       <div className="flex items-center gap-2.5 min-w-0">
                                         <BrandLogo
+                                          brandId={card.brandId}
                                           brandName={card.brandName}
                                           domain={card.domain}
                                           size="sm"

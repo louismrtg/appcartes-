@@ -137,6 +137,7 @@ export const LoyaltyCardItem = React.forwardRef<HTMLDivElement, LoyaltyCardItemP
             }}
           />
           <BrandLogo
+            brandId={card.brandId}
             brandName={card.brandName}
             domain={card.domain}
             cacheLocally={true}
@@ -259,6 +260,7 @@ export const LoyaltyCardItem = React.forwardRef<HTMLDivElement, LoyaltyCardItemP
         <div className="relative z-10 flex items-start justify-between gap-2">
           <div className="flex items-center gap-3 min-w-0">
             <BrandLogo
+              brandId={card.brandId}
               brandName={card.brandName}
               domain={card.domain}
               cacheLocally={true}
