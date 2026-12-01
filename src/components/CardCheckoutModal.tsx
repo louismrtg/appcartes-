@@ -1,28 +1,29 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { motion } from 'framer-motion';
+import { AnimatePresence, motion } from 'framer-motion';
 import { Capacitor } from '@capacitor/core';
 import { Share } from '@capacitor/share';
 import {
   Check,
   Copy,
+  CreditCard,
   Eye,
   EyeOff,
   Maximize2,
   Minimize2,
+  MoreVertical,
   Pencil,
   RotateCw,
   Share2,
   Star,
-  Sun,
   Trash2,
   Wallet,
   X,
-  Zap,
 } from 'lucide-react';
 import { AppSettings, CardFolder, LoyaltyCard } from '../types';
 import { BrightnessService } from '../services/BrightnessService';
 import { OrientationService } from '../services/OrientationService';
 import { HapticService } from '../services/HapticService';
+import { WalletService } from '../services/WalletService';
 import { BrandLogo } from './BrandLogo';
 import { BarcodeRenderer } from './BarcodeRenderer';
 
@@ -57,10 +58,10 @@ export const CardCheckoutModal: React.FC<CardCheckoutModalProps> = ({
     ? 'landscape'
     : settings.defaultCheckoutOrientation || 'landscape';
 
-  const [brightnessActive, setBrightnessActive] = useState(false);
-  const [wakeLocked, setWakeLocked] = useState(false);
   const [isLandscape, setIsLandscape] = useState(initialOrientation === 'landscape');
   const [immersive, setImmersive] = useState(false);
+  const [actionsMenuOpen, setActionsMenuOpen] = useState(false);
+  const [walletNotice, setWalletNotice] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
   const [showNote, setShowNote] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
@@ -72,6 +73,8 @@ export const CardCheckoutModal: React.FC<CardCheckoutModalProps> = ({
   useEffect(() => {
     setBalanceDraft(card.balance || '');
     setConfirmDelete(false);
+    setActionsMenuOpen(false);
+    setWalletNotice(null);
     setEditingBalance(false);
     setShowNote(false);
   }, [card.id, card.balance]);
@@ -79,6 +82,10 @@ export const CardCheckoutModal: React.FC<CardCheckoutModalProps> = ({
   useEffect(() => {
     if (!registerBackHandler) return;
     registerBackHandler(() => {
+      if (actionsMenuOpen) {
+        setActionsMenuOpen(false);
+        return true;
+      }
       if (immersive) {
         setImmersive(false);
         return true;
@@ -86,7 +93,7 @@ export const CardCheckoutModal: React.FC<CardCheckoutModalProps> = ({
       return false;
     });
     return () => registerBackHandler(null);
-  }, [registerBackHandler, immersive]);
+  }, [registerBackHandler, immersive, actionsMenuOpen]);
 
   const handleCheckoutTouchStart = (e: React.TouchEvent) => {
     if (!onStepCard || !hasMultipleCards || immersive || editingBalance || e.touches.length !== 1) {
@@ -121,18 +128,11 @@ export const CardCheckoutModal: React.FC<CardCheckoutModalProps> = ({
   }, []);
 
   useEffect(() => {
-    let mounted = true;
-
     const activateCheckoutHardware = async () => {
-      const result = await BrightnessService.boostToMax({
+      await BrightnessService.boostToMax({
         maxBrightness: settings.autoMaxBrightness,
         keepAwake: settings.keepAwake,
       });
-
-      if (mounted) {
-        setBrightnessActive(result.brightnessBoosted);
-        setWakeLocked(result.wakeLocked);
-      }
 
       if (initialOrientation === 'landscape') {
         await OrientationService.lockLandscape();
@@ -144,12 +144,27 @@ export const CardCheckoutModal: React.FC<CardCheckoutModalProps> = ({
     activateCheckoutHardware();
 
     return () => {
-      mounted = false;
       BrightnessService.restore();
       OrientationService.restorePortrait(keepAppLandscapeRef.current);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  const handleOpenGoogleWallet = async () => {
+    await HapticService.tap(settings.hapticIntensity);
+    setActionsMenuOpen(false);
+    const status = await WalletService.openGoogleWallet();
+    if (status === 'nfc-disabled') {
+      setWalletNotice('Activez le NFC dans les réglages du téléphone pour payer.');
+      setTimeout(() => setWalletNotice(null), 4000);
+    } else if (status === 'not-installed') {
+      setWalletNotice('Google Wallet n’est pas installé sur cet appareil.');
+      setTimeout(() => setWalletNotice(null), 3500);
+    } else if (status === 'web-unsupported') {
+      setWalletNotice('Ouverture directe de Google Wallet disponible sur Android.');
+      setTimeout(() => setWalletNotice(null), 3000);
+    }
+  };
 
   const handleToggleOrientation = async () => {
     await HapticService.tap(settings.hapticIntensity);
@@ -250,21 +265,6 @@ export const CardCheckoutModal: React.FC<CardCheckoutModalProps> = ({
           </div>
 
           <div className="flex items-center gap-1.5 shrink-0">
-            <div className="hidden md:flex items-center gap-1.5 text-[11px] font-semibold text-white/90 mr-1">
-              {brightnessActive && (
-                <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-black/25 backdrop-blur-md ring-1 ring-white/15">
-                  <Sun className="w-3 h-3" strokeWidth={2} />
-                  100 %
-                </span>
-              )}
-              {wakeLocked && (
-                <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-black/25 backdrop-blur-md ring-1 ring-white/15">
-                  <Zap className="w-3 h-3" strokeWidth={2} />
-                  Actif
-                </span>
-              )}
-            </div>
-
             {card.balance && !editingBalance && (
               <button
                 type="button"
@@ -403,80 +403,142 @@ export const CardCheckoutModal: React.FC<CardCheckoutModalProps> = ({
         )}
       </main>
 
-      {/* Actions rapides en bas */}
+      {/* Pied de page épuré : Google Wallet + menu contextuel */}
       {!immersive && (
-        <footer className="relative z-10 px-3 sm:px-6 pb-2 pt-1 w-full shrink-0">
-          <div className="grid grid-cols-5 gap-1.5 sm:gap-2">
-            <button
-              type="button"
-              onClick={handleCopyNumber}
-              className="flex flex-col sm:flex-row items-center justify-center gap-1 py-2.5 px-1.5 rounded-2xl bg-black/25 hover:bg-black/35 backdrop-blur-md ring-1 ring-white/12 text-white text-[11px] sm:text-xs font-semibold transition-all active:scale-95"
-            >
-              {copied ? (
-                <Check className="w-4 h-4 text-emerald-300" strokeWidth={2.2} />
-              ) : (
-                <Copy className="w-4 h-4" strokeWidth={2} />
-              )}
-              <span>{copied ? 'Copié' : 'Copier'}</span>
-            </button>
+        <footer className="relative z-20 px-3 sm:px-6 pb-2.5 pt-1 w-full shrink-0">
+          {walletNotice && (
+            <div className="mb-2 px-3.5 py-2 rounded-xl bg-black/45 backdrop-blur-md ring-1 ring-white/15 text-white text-xs font-semibold text-center">
+              {walletNotice}
+            </div>
+          )}
 
-            <button
-              type="button"
-              onClick={() => onToggleFavorite(card)}
-              className="flex flex-col sm:flex-row items-center justify-center gap-1 py-2.5 px-1.5 rounded-2xl bg-black/25 hover:bg-black/35 backdrop-blur-md ring-1 ring-white/12 text-white text-[11px] sm:text-xs font-semibold transition-all active:scale-95"
-            >
-              <Star
-                strokeWidth={2}
-                className={`w-4 h-4 ${card.isFavorite ? 'fill-amber-300 text-amber-300' : ''}`}
-              />
-              <span>Favori</span>
-            </button>
+          <AnimatePresence>
+            {actionsMenuOpen && (
+              <>
+                <div
+                  className="fixed inset-0 z-10"
+                  onClick={() => {
+                    setActionsMenuOpen(false);
+                    setConfirmDelete(false);
+                  }}
+                />
+                <motion.div
+                  initial={{ opacity: 0, y: 10, scale: 0.96 }}
+                  animate={{ opacity: 1, y: 0, scale: 1 }}
+                  exit={{ opacity: 0, y: 10, scale: 0.96 }}
+                  transition={{ duration: 0.14 }}
+                  className="absolute right-3 sm:right-6 bottom-16 z-30 w-60 rounded-2xl bg-[#18191E]/95 backdrop-blur-xl text-white border border-white/15 shadow-2xl overflow-hidden divide-y divide-white/10"
+                >
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      await onToggleFavorite(card);
+                      setActionsMenuOpen(false);
+                    }}
+                    className="w-full px-4 py-3 flex items-center justify-between text-sm font-semibold hover:bg-white/10 transition-colors"
+                  >
+                    <span className="flex items-center gap-3">
+                      <Star
+                        strokeWidth={2}
+                        className={`w-4 h-4 ${card.isFavorite ? 'fill-amber-300 text-amber-300' : 'text-zinc-300'}`}
+                      />
+                      {card.isFavorite ? 'Retirer des favoris' : 'Mettre en favori'}
+                    </span>
+                  </button>
 
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      await handleCopyNumber();
+                      setTimeout(() => setActionsMenuOpen(false), 450);
+                    }}
+                    className="w-full px-4 py-3 flex items-center gap-3 text-sm font-semibold hover:bg-white/10 transition-colors"
+                  >
+                    {copied ? (
+                      <Check className="w-4 h-4 text-emerald-400" strokeWidth={2.2} />
+                    ) : (
+                      <Copy className="w-4 h-4 text-zinc-300" strokeWidth={2} />
+                    )}
+                    <span>{copied ? 'Numéro copié' : 'Copier le numéro'}</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      setActionsMenuOpen(false);
+                      await handleShareCard();
+                    }}
+                    className="w-full px-4 py-3 flex items-center gap-3 text-sm font-semibold hover:bg-white/10 transition-colors"
+                  >
+                    <Share2 className="w-4 h-4 text-zinc-300" strokeWidth={2} />
+                    <span>Partager</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setActionsMenuOpen(false);
+                      BrightnessService.restore();
+                      OrientationService.restorePortrait(keepAppLandscapeRef.current);
+                      onEdit(card);
+                    }}
+                    className="w-full px-4 py-3 flex items-center gap-3 text-sm font-semibold hover:bg-white/10 transition-colors"
+                  >
+                    <Pencil className="w-4 h-4 text-zinc-300" strokeWidth={2} />
+                    <span>Modifier la carte</span>
+                  </button>
+
+                  {!confirmDelete ? (
+                    <button
+                      type="button"
+                      onClick={() => setConfirmDelete(true)}
+                      className="w-full px-4 py-3 flex items-center gap-3 text-sm font-semibold text-rose-400 hover:bg-rose-500/15 transition-colors"
+                    >
+                      <Trash2 className="w-4 h-4" strokeWidth={2} />
+                      <span>Supprimer la carte</span>
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        setActionsMenuOpen(false);
+                        await BrightnessService.restore();
+                        await OrientationService.restorePortrait(keepAppLandscapeRef.current);
+                        await onDelete(card.id);
+                      }}
+                      className="w-full px-4 py-3 flex items-center gap-3 text-sm font-bold bg-rose-600 text-white"
+                    >
+                      <Check className="w-4 h-4" strokeWidth={2.2} />
+                      <span>Confirmer la suppression</span>
+                    </button>
+                  )}
+                </motion.div>
+              </>
+            )}
+          </AnimatePresence>
+
+          <div className="flex items-center gap-2 max-w-xl mx-auto">
             <button
               type="button"
-              onClick={handleShareCard}
-              className="flex flex-col sm:flex-row items-center justify-center gap-1 py-2.5 px-1.5 rounded-2xl bg-black/25 hover:bg-black/35 backdrop-blur-md ring-1 ring-white/12 text-white text-[11px] sm:text-xs font-semibold transition-all active:scale-95"
+              onClick={handleOpenGoogleWallet}
+              className="flex-1 h-12 px-4 rounded-2xl bg-white/95 hover:bg-white text-zinc-900 font-bold text-sm flex items-center justify-center gap-2.5 shadow-lg active:scale-[0.98] transition-all"
             >
-              <Share2 className="w-4 h-4" strokeWidth={2} />
-              <span>Partager</span>
+              <CreditCard className="w-4 h-4" strokeWidth={2.2} />
+              <span>Payer · Google Wallet</span>
             </button>
 
             <button
               type="button"
               onClick={() => {
-                BrightnessService.restore();
-                OrientationService.restorePortrait(keepAppLandscapeRef.current);
-                onEdit(card);
+                HapticService.tap(settings.hapticIntensity);
+                setConfirmDelete(false);
+                setActionsMenuOpen((v) => !v);
               }}
-              className="flex flex-col sm:flex-row items-center justify-center gap-1 py-2.5 px-1.5 rounded-2xl bg-black/25 hover:bg-black/35 backdrop-blur-md ring-1 ring-white/12 text-white text-[11px] sm:text-xs font-semibold transition-all active:scale-95"
+              className="w-12 h-12 rounded-2xl bg-black/30 hover:bg-black/40 backdrop-blur-md ring-1 ring-white/15 text-white flex items-center justify-center shrink-0 active:scale-95 transition-all"
+              aria-label="Plus d’options"
             >
-              <Pencil className="w-4 h-4" strokeWidth={2} />
-              <span>Modifier</span>
+              <MoreVertical className="w-5 h-5" strokeWidth={2} />
             </button>
-
-            {!confirmDelete ? (
-              <button
-                type="button"
-                onClick={() => setConfirmDelete(true)}
-                className="flex flex-col sm:flex-row items-center justify-center gap-1 py-2.5 px-1.5 rounded-2xl bg-black/25 hover:bg-rose-600/80 backdrop-blur-md ring-1 ring-white/12 text-white text-[11px] sm:text-xs font-semibold transition-all active:scale-95"
-              >
-                <Trash2 className="w-4 h-4" strokeWidth={2} />
-                <span>Suppr.</span>
-              </button>
-            ) : (
-              <button
-                type="button"
-                onClick={async () => {
-                  await BrightnessService.restore();
-                  await OrientationService.restorePortrait(keepAppLandscapeRef.current);
-                  await onDelete(card.id);
-                }}
-                className="flex flex-col sm:flex-row items-center justify-center gap-1 py-2.5 px-1.5 rounded-2xl bg-rose-600 text-white text-[11px] sm:text-xs font-bold shadow-sm active:scale-95"
-              >
-                <Check className="w-4 h-4" strokeWidth={2.2} />
-                <span>Valider</span>
-              </button>
-            )}
           </div>
         </footer>
       )}

@@ -39,6 +39,7 @@ import { getAccent } from './utils/accentTheme';
 import { LoyaltyCardItem } from './components/LoyaltyCardItem';
 import { BrandLogo } from './components/BrandLogo';
 import { FolderIcon } from './components/FolderIcon';
+import { ChristmasGiftBanner } from './components/ChristmasGiftBanner';
 
 const NavigationDrawer = lazy(() =>
   import('./components/NavigationDrawer').then((m) => ({ default: m.NavigationDrawer }))
@@ -117,10 +118,10 @@ export function App() {
   const [pendingPrivateFolderId, setPendingPrivateFolderId] = useState<string | null>(null);
   const [availableUpdate, setAvailableUpdate] = useState<AvailableUpdate | null>(null);
 
-  const swipeStartRef = useRef<{ x: number; y: number } | null>(null);
   const backgroundTimestampRef = useRef<number | null>(null);
   const addModalBackRef = useRef<(() => boolean) | null>(null);
   const checkoutBackRef = useRef<(() => boolean) | null>(null);
+  const christmasBackRef = useRef<(() => boolean) | null>(null);
 
   const selectionMode = selectedCardIds.length > 0;
   const accent = useMemo(() => getAccent(settings.accentColor), [settings.accentColor]);
@@ -186,6 +187,9 @@ export function App() {
         if (settings.lockOnStartup && settings.lockScope === 'app') {
           const hasSecurity = await canLockDevice(settings);
           if (hasSecurity) {
+            BrightnessService.restore();
+            OrientationService.restorePortrait(settings.lockAppLandscape);
+            setCheckoutCard(null);
             setAppLocked(true);
           }
         }
@@ -232,6 +236,9 @@ export function App() {
     }
     if (pendingPrivateFolderId) {
       setPendingPrivateFolderId(null);
+      return;
+    }
+    if (christmasBackRef.current && christmasBackRef.current()) {
       return;
     }
     if (checkoutCard) {
@@ -426,7 +433,7 @@ export function App() {
         (f) => f.isPrivate && !unlockedPrivateFolders[f.id]
       );
 
-      if (activeFilter === 'all' && hasLockedPrivateFolder && !q) {
+      if (hasLockedPrivateFolder) {
         return false;
       }
 
@@ -693,54 +700,6 @@ export function App() {
     await handleUpdateSettings({ ...settings, cardLayout: LAYOUT_ORDER[nextIdx] });
   };
 
-  // Glissement tactile gauche -> droite fiable pour ouvrir le tiroir latéral
-  const handleTouchStart = (e: React.TouchEvent) => {
-    if (
-      drawerOpen ||
-      selectionMode ||
-      checkoutCard ||
-      addModalOpen ||
-      settingsModalOpen ||
-      bulkCategoryOpen ||
-      e.touches.length !== 1
-    ) {
-      swipeStartRef.current = null;
-      return;
-    }
-    const target = e.target as HTMLElement | null;
-    if (target?.closest('[data-horizontal-scroll="true"]')) {
-      swipeStartRef.current = null;
-      return;
-    }
-    const t = e.touches[0];
-    swipeStartRef.current = { x: t.clientX, y: t.clientY };
-  };
-
-  const handleTouchMove = (e: React.TouchEvent) => {
-    if (!swipeStartRef.current || e.touches.length !== 1) return;
-    const t = e.touches[0];
-    const dx = t.clientX - swipeStartRef.current.x;
-    const dy = Math.abs(t.clientY - swipeStartRef.current.y);
-
-    // Si l'utilisateur défile verticalement, annule la détection de swipe latéral
-    if (dy > 28 && dy > Math.abs(dx)) {
-      swipeStartRef.current = null;
-      return;
-    }
-
-    const fromLeftZone = swipeStartRef.current.x <= 120;
-    const threshold = fromLeftZone ? 50 : 80;
-    if (dx > threshold && dx > dy * 1.65) {
-      swipeStartRef.current = null;
-      HapticService.tap(settings.hapticIntensity);
-      setDrawerOpen(true);
-    }
-  };
-
-  const handleTouchEnd = () => {
-    swipeStartRef.current = null;
-  };
-
   const isFilterActive = (target: DrawerFilter) => {
     if (typeof target === 'string' && typeof activeFilter === 'string') {
       return target === activeFilter;
@@ -771,9 +730,6 @@ export function App() {
   return (
     <div
       className="relative min-h-screen bg-[#F3F1EC] dark:bg-[#111113] text-zinc-900 dark:text-zinc-100 flex flex-col transition-colors duration-200"
-      onTouchStart={handleTouchStart}
-      onTouchMove={handleTouchMove}
-      onTouchEnd={handleTouchEnd}
     >
       {/* En-tête éditorial chaleureux */}
       <header className="relative z-10 max-w-3xl w-full mx-auto px-5 pt-4 pb-2 safe-top">
@@ -894,6 +850,15 @@ export function App() {
 
       {/* Portefeuille */}
       <main className="relative z-10 flex-1 max-w-3xl w-full mx-auto px-5 pt-2 pb-32 space-y-5">
+        {!selectionMode && !searchQuery.trim() && activeFilter === 'all' && (
+          <ChristmasGiftBanner
+            accentColor={settings.accentColor}
+            registerBackHandler={(fn) => {
+              christmasBackRef.current = fn;
+            }}
+          />
+        )}
+
         {/* Bandeau discret d'expiration proche */}
         {expiringSoonCards.length > 0 && !selectionMode && !searchQuery.trim() && (
           <button

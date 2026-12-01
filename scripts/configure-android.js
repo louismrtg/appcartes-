@@ -62,7 +62,7 @@ function patchAppBuildGradle() {
         }
         release {
             def ksPath = System.getenv("RELEASE_KEYSTORE_PATH")
-            if (ksPath) {
+            if (ksPath && file(ksPath).exists()) {
                 storeFile file(ksPath)
                 storePassword System.getenv("RELEASE_KEYSTORE_PASSWORD")
                 keyAlias System.getenv("RELEASE_KEY_ALIAS")
@@ -100,6 +100,8 @@ function patchAppBuildGradle() {
     }
   }
 
+  gradle = gradle.replace('if (ksPath) {', 'if (ksPath && file(ksPath).exists()) {');
+
   if (!gradle.includes('com.google.zxing:core')) {
     gradle = gradle.replace(
       "implementation project(':capacitor-android')",
@@ -129,6 +131,8 @@ function patchManifest() {
     '<uses-permission android:name="android.permission.WAKE_LOCK" />',
     '<uses-permission android:name="android.permission.VIBRATE" />',
     '<uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />',
+    '<uses-permission android:name="android.permission.POST_NOTIFICATIONS" />',
+    '<uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />',
     '<uses-feature android:name="android.hardware.camera" android:required="false" />',
     '<uses-feature android:name="android.hardware.camera.autofocus" android:required="false" />',
   ];
@@ -142,6 +146,20 @@ function patchManifest() {
     manifest = manifest.replace(
       '</manifest>',
       `    <!-- Permissions injectees par scripts/configure-android.js -->\n    ${missingPermissions.join('\n    ')}\n</manifest>`
+    );
+  }
+
+  if (!manifest.includes('com.google.android.apps.walletnfcrel')) {
+    manifest = manifest.replace(
+      '<application',
+      `<queries>\n        <package android:name="com.google.android.apps.walletnfcrel" />\n        <package android:name="com.google.android.apps.nbu.paisa.user" />\n    </queries>\n\n    <application`
+    );
+  }
+
+  if (!manifest.includes('android:fullBackupContent') && manifest.includes('android:allowBackup="true"')) {
+    manifest = manifest.replace(
+      'android:allowBackup="true"',
+      'android:allowBackup="true"\n        android:fullBackupContent="@xml/backup_rules"\n        android:dataExtractionRules="@xml/data_extraction_rules"'
     );
   }
 
@@ -199,6 +217,38 @@ function patchManifest() {
             android:name=".InstallResultReceiver"
             android:exported="false" />`;
     manifest = manifest.replace('</application>', `${installReceiverBlock}\n    </application>`);
+  }
+
+  if (!manifest.includes('MesCartesTileService')) {
+    const tileServiceBlock = `
+        <service
+            android:name=".MesCartesTileService"
+            android:icon="@drawable/ic_qs_tile_cards"
+            android:label="Mes Cartes"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+        </service>`;
+    manifest = manifest.replace('</application>', `${tileServiceBlock}\n    </application>`);
+  }
+
+  if (!manifest.includes('ChristmasNotificationReceiver')) {
+    const christmasReceiversBlock = `
+        <receiver
+            android:name=".ChristmasNotificationReceiver"
+            android:exported="false" />
+
+        <receiver
+            android:name=".ChristmasBootReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>`;
+    manifest = manifest.replace('</application>', `${christmasReceiversBlock}\n    </application>`);
   }
 
   fs.writeFileSync(MANIFEST_PATH, manifest, 'utf8');
@@ -1418,12 +1468,331 @@ public class ApkUpdaterPlugin extends Plugin {
     'utf8'
   );
 
-  // MainActivity enregistre WidgetBridgePlugin et ApkUpdaterPlugin
+  // Icone vectorielle monochrome pour la tuile rapide Android 12-15 et les notifications
+  fs.writeFileSync(
+    path.join(drawableDir, 'ic_qs_tile_cards.xml'),
+    `<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M20,6H4C2.9,6 2,6.9 2,8v8c0,1.1 0.9,2 2,2h16c1.1,0 2,-0.9 2,-2V8C22,6.9 21.1,6 20,6zM20,16H4v-5h16V16zM20,9H4V8h16V9z" />
+</vector>
+`,
+    'utf8'
+  );
+
+  // Regles Android Auto Backup : uniquement CapacitorStorage.xml (parametres + miroir leger sans logos Base64)
+  fs.writeFileSync(
+    path.join(xmlDir, 'backup_rules.xml'),
+    `<?xml version="1.0" encoding="utf-8"?>
+<full-backup-content>
+    <include domain="sharedpref" path="CapacitorStorage.xml" />
+</full-backup-content>
+`,
+    'utf8'
+  );
+
+  fs.writeFileSync(
+    path.join(xmlDir, 'data_extraction_rules.xml'),
+    `<?xml version="1.0" encoding="utf-8"?>
+<data-extraction-rules>
+    <cloud-backup>
+        <include domain="sharedpref" path="CapacitorStorage.xml" />
+    </cloud-backup>
+    <device-transfer>
+        <include domain="sharedpref" path="CapacitorStorage.xml" />
+    </device-transfer>
+</data-extraction-rules>
+`,
+    'utf8'
+  );
+
+  // Tuile rapide dans le volet Wi-Fi / Bluetooth (compatible Android 14/15 API 34+)
+  fs.writeFileSync(
+    path.join(javaDir, 'MesCartesTileService.java'),
+    `package com.famille.mescartes;
+
+import android.app.PendingIntent;
+import android.content.Intent;
+import android.os.Build;
+import android.service.quicksettings.Tile;
+import android.service.quicksettings.TileService;
+
+public class MesCartesTileService extends TileService {
+
+    @Override
+    public void onStartListening() {
+        super.onStartListening();
+        Tile tile = getQsTile();
+        if (tile != null) {
+            tile.setLabel("Mes Cartes");
+            tile.setState(Tile.STATE_INACTIVE);
+            tile.updateTile();
+        }
+    }
+
+    @Override
+    @SuppressWarnings("deprecation")
+    public void onClick() {
+        super.onClick();
+        Intent intent = new Intent(this, MainActivity.class);
+        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
+
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+            PendingIntent pendingIntent = PendingIntent.getActivity(
+                this,
+                0,
+                intent,
+                PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
+            );
+            startActivityAndCollapse(pendingIntent);
+        } else {
+            startActivityAndCollapse(intent);
+        }
+    }
+}
+`,
+    'utf8'
+  );
+
+  // Plugin Capacitor pour verifier le NFC et ouvrir Google Wallet en un appui depuis la caisse
+  fs.writeFileSync(
+    path.join(javaDir, 'WalletLauncherPlugin.java'),
+    `package com.famille.mescartes;
+
+import android.content.Context;
+import android.content.Intent;
+import android.content.pm.PackageManager;
+import android.nfc.NfcAdapter;
+import android.provider.Settings;
+import com.getcapacitor.JSObject;
+import com.getcapacitor.Plugin;
+import com.getcapacitor.PluginCall;
+import com.getcapacitor.PluginMethod;
+import com.getcapacitor.annotation.CapacitorPlugin;
+
+@CapacitorPlugin(name = "WalletLauncher")
+public class WalletLauncherPlugin extends Plugin {
+
+    private static final String[] WALLET_PACKAGES = new String[] {
+        "com.google.android.apps.walletnfcrel",
+        "com.google.android.apps.nbu.paisa.user"
+    };
+
+    @PluginMethod
+    public void openGoogleWallet(PluginCall call) {
+        Context context = getContext();
+        JSObject res = new JSObject();
+
+        NfcAdapter nfcAdapter = NfcAdapter.getDefaultAdapter(context);
+        if (nfcAdapter != null && !nfcAdapter.isEnabled()) {
+            try {
+                Intent nfcIntent = new Intent(Settings.ACTION_NFC_SETTINGS);
+                nfcIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                context.startActivity(nfcIntent);
+                res.put("status", "nfc-disabled");
+                call.resolve(res);
+                return;
+            } catch (Exception ignored) {
+                // Poursuit vers l'ouverture de Google Wallet
+            }
+        }
+
+        PackageManager pm = context.getPackageManager();
+        for (String pkg : WALLET_PACKAGES) {
+            Intent launch = pm.getLaunchIntentForPackage(pkg);
+            if (launch != null) {
+                launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                context.startActivity(launch);
+                res.put("status", "opened");
+                call.resolve(res);
+                return;
+            }
+        }
+
+        res.put("status", "not-installed");
+        call.resolve(res);
+    }
+}
+`,
+    'utf8'
+  );
+
+  // Programmateur et recepteurs pour la notification du 25 decembre a 9h00
+  fs.writeFileSync(
+    path.join(javaDir, 'ChristmasAlarmScheduler.java'),
+    `package com.famille.mescartes;
+
+import android.app.AlarmManager;
+import android.app.PendingIntent;
+import android.content.Context;
+import android.content.Intent;
+import java.util.Calendar;
+
+public class ChristmasAlarmScheduler {
+
+    private static final int REQUEST_CODE = 2512;
+
+    public static void scheduleIfNeeded(Context context) {
+        scheduleNext(context, false);
+    }
+
+    public static void scheduleForNextYear(Context context) {
+        scheduleNext(context, true);
+    }
+
+    private static void scheduleNext(Context context, boolean forceNextYear) {
+        try {
+            AlarmManager alarmManager = (AlarmManager) context.getSystemService(Context.ALARM_SERVICE);
+            if (alarmManager == null) return;
+
+            Calendar now = Calendar.getInstance();
+            Calendar target = Calendar.getInstance();
+            target.set(Calendar.MONTH, Calendar.DECEMBER);
+            target.set(Calendar.DAY_OF_MONTH, 25);
+            target.set(Calendar.HOUR_OF_DAY, 9);
+            target.set(Calendar.MINUTE, 0);
+            target.set(Calendar.SECOND, 0);
+            target.set(Calendar.MILLISECOND, 0);
+
+            if (forceNextYear || !target.after(now)) {
+                target.add(Calendar.YEAR, 1);
+            }
+
+            Intent intent = new Intent(context, ChristmasNotificationReceiver.class);
+            PendingIntent pendingIntent = PendingIntent.getBroadcast(
+                context,
+                REQUEST_CODE,
+                intent,
+                PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
+            );
+
+            alarmManager.setAndAllowWhileIdle(
+                AlarmManager.RTC_WAKEUP,
+                target.getTimeInMillis(),
+                pendingIntent
+            );
+        } catch (Exception ignored) {
+            // Non bloquant
+        }
+    }
+}
+`,
+    'utf8'
+  );
+
+  fs.writeFileSync(
+    path.join(javaDir, 'ChristmasNotificationReceiver.java'),
+    `package com.famille.mescartes;
+
+import android.Manifest;
+import android.app.NotificationChannel;
+import android.app.NotificationManager;
+import android.app.PendingIntent;
+import android.content.BroadcastReceiver;
+import android.content.Context;
+import android.content.Intent;
+import android.content.pm.PackageManager;
+import android.os.Build;
+import androidx.core.app.NotificationCompat;
+
+public class ChristmasNotificationReceiver extends BroadcastReceiver {
+
+    private static final String CHANNEL_ID = "christmas_gift";
+    private static final int NOTIFICATION_ID = 251209;
+
+    @Override
+    public void onReceive(Context context, Intent intent) {
+        try {
+            NotificationManager nm = (NotificationManager) context.getSystemService(Context.NOTIFICATION_SERVICE);
+            if (nm == null) return;
+
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                NotificationChannel channel = new NotificationChannel(
+                    CHANNEL_ID,
+                    "Message de Noël",
+                    NotificationManager.IMPORTANCE_DEFAULT
+                );
+                channel.setDescription("Notification spéciale du 25 décembre");
+                nm.createNotificationChannel(channel);
+            }
+
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
+                && context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)
+                    != PackageManager.PERMISSION_GRANTED) {
+                ChristmasAlarmScheduler.scheduleForNextYear(context);
+                return;
+            }
+
+            Intent openIntent = new Intent(context, MainActivity.class);
+            openIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
+            PendingIntent contentIntent = PendingIntent.getActivity(
+                context,
+                NOTIFICATION_ID,
+                openIntent,
+                PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
+            );
+
+            NotificationCompat.Builder builder = new NotificationCompat.Builder(context, CHANNEL_ID)
+                .setSmallIcon(R.drawable.ic_qs_tile_cards)
+                .setContentTitle("Joyeux Noël Papa")
+                .setContentText("Un petit mot de Louis vous attend dans Mes Cartes.")
+                .setStyle(new NotificationCompat.BigTextStyle().bigText(
+                    "Un petit mot de Louis vous attend dans Mes Cartes. Appuyez ici pour l'ouvrir."
+                ))
+                .setPriority(NotificationCompat.PRIORITY_DEFAULT)
+                .setAutoCancel(true)
+                .setContentIntent(contentIntent);
+
+            nm.notify(NOTIFICATION_ID, builder.build());
+        } finally {
+            ChristmasAlarmScheduler.scheduleForNextYear(context);
+        }
+    }
+}
+`,
+    'utf8'
+  );
+
+  fs.writeFileSync(
+    path.join(javaDir, 'ChristmasBootReceiver.java'),
+    `package com.famille.mescartes;
+
+import android.content.BroadcastReceiver;
+import android.content.Context;
+import android.content.Intent;
+
+public class ChristmasBootReceiver extends BroadcastReceiver {
+
+    @Override
+    public void onReceive(Context context, Intent intent) {
+        if (intent == null) return;
+        String action = intent.getAction();
+        if (Intent.ACTION_BOOT_COMPLETED.equals(action)
+            || Intent.ACTION_MY_PACKAGE_REPLACED.equals(action)) {
+            ChristmasAlarmScheduler.scheduleIfNeeded(context);
+        }
+    }
+}
+`,
+    'utf8'
+  );
+
+  // MainActivity enregistre WidgetBridgePlugin, ApkUpdaterPlugin et WalletLauncherPlugin
   fs.writeFileSync(
     path.join(javaDir, 'MainActivity.java'),
     `package com.famille.mescartes;
 
+import android.Manifest;
+import android.content.SharedPreferences;
+import android.content.pm.PackageManager;
+import android.os.Build;
 import android.os.Bundle;
+import androidx.core.app.ActivityCompat;
 import com.getcapacitor.BridgeActivity;
 
 public class MainActivity extends BridgeActivity {
@@ -1431,7 +1800,25 @@ public class MainActivity extends BridgeActivity {
     public void onCreate(Bundle savedInstanceState) {
         registerPlugin(WidgetBridgePlugin.class);
         registerPlugin(ApkUpdaterPlugin.class);
+        registerPlugin(WalletLauncherPlugin.class);
         super.onCreate(savedInstanceState);
+
+        ChristmasAlarmScheduler.scheduleIfNeeded(this);
+
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            if (checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)
+                != PackageManager.PERMISSION_GRANTED) {
+                SharedPreferences prefs = getSharedPreferences("mescartes_native_prefs", MODE_PRIVATE);
+                if (!prefs.getBoolean("notif_prompted_v25", false)) {
+                    prefs.edit().putBoolean("notif_prompted_v25", true).apply();
+                    ActivityCompat.requestPermissions(
+                        this,
+                        new String[] { Manifest.permission.POST_NOTIFICATIONS },
+                        1025
+                    );
+                }
+            }
+        }
     }
 }
 `,

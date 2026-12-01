@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
   ArrowDown,
@@ -67,6 +67,7 @@ export const NavigationDrawer: React.FC<NavigationDrawerProps> = ({
 }) => {
   const [editingFolder, setEditingFolder] = useState<Partial<CardFolder> | null>(null);
   const [isManageMode, setIsManageMode] = useState(false);
+  const touchCloseStartRef = useRef<{ x: number; y: number } | null>(null);
   const accent = getAccent(accentColor);
 
   const isSelected = (filter: DrawerFilter) => {
@@ -146,11 +147,17 @@ export const NavigationDrawer: React.FC<NavigationDrawerProps> = ({
             animate={{ x: 0 }}
             exit={{ x: '-100%' }}
             transition={{ type: 'spring', damping: 30, stiffness: 320 }}
-            drag="x"
-            dragConstraints={{ left: -320, right: 0 }}
-            dragElastic={0.06}
-            onDragEnd={(_, info) => {
-              if (info.offset.x < -80 || info.velocity.x < -300) {
+            onTouchStart={(e) => {
+              if (e.touches.length === 1) {
+                touchCloseStartRef.current = { x: e.touches[0].clientX, y: e.touches[0].clientY };
+              }
+            }}
+            onTouchEnd={(e) => {
+              if (!touchCloseStartRef.current || e.changedTouches.length !== 1) return;
+              const dx = e.changedTouches[0].clientX - touchCloseStartRef.current.x;
+              const dy = Math.abs(e.changedTouches[0].clientY - touchCloseStartRef.current.y);
+              touchCloseStartRef.current = null;
+              if (dx < -75 && Math.abs(dx) > dy * 1.6) {
                 onClose();
               }
             }}

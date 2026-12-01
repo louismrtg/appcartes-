@@ -104,11 +104,11 @@ jobs:
           tag_name: v${{ steps.pkg.outputs.version }}
           name: Mes Cartes v${{ steps.pkg.outputs.version }} — APK Android
           body: |
-            <!-- native-version:2 -->
+            <!-- native-version:3 -->
             Version **v${{ steps.pkg.outputs.version }}** compilée depuis `${{ github.sha }}`.
 
-            - Sur Android (à partir de v2.3.0), les mises à jour d'interface se font directement dans l'application via `web-bundle.zip`.
-            - Pour une première installation ou une mise à jour native, téléchargez **`app-release.apk`** ci-dessous.
+            - Sur Android, lorsqu'aucun changement natif n'est requis, les mises à jour d'interface se font directement dans l'application via `web-bundle.zip`.
+            - Pour une première installation ou une mise à jour native (`native-version:3`), téléchargez **`app-release.apk`** ci-dessous ou acceptez la mise à jour directe dans l'application.
           files: |
             android/app/build/outputs/apk/release/app-release.apk
             web-bundle.zip

@@ -265,7 +265,7 @@ export const SecurityLockModal: React.FC<SecurityLockModalProps> = ({
           </>
         )}
 
-        {!isSetup && biometryAvailable && settings.biometricEnabled && (
+        {!isSetup && !settings.pinHash && biometryAvailable && settings.biometricEnabled && (
           <button
             type="button"
             onClick={triggerBiometricPrompt}

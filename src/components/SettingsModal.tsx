@@ -3,6 +3,7 @@ import { AnimatePresence, motion } from 'framer-motion';
 import {
   Check,
   CheckCircle2,
+  ChevronDown,
   Contrast,
   Download,
   ExternalLink,
@@ -16,6 +17,7 @@ import {
   RefreshCw,
   RotateCw,
   Shield,
+  ShieldCheck,
   SlidersHorizontal,
   Smartphone,
   Star,
@@ -77,6 +79,11 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   const [biometryInfo, setBiometryInfo] = useState('Vérification...');
   const [biometryAvailable, setBiometryAvailable] = useState(false);
   const [showPinSetup, setShowPinSetup] = useState(false);
+  const [advancedOpen, setAdvancedOpen] = useState(false);
+  const [autoBackupInfo, setAutoBackupInfo] = useState<{
+    updatedAt: number;
+    cardsCount: number;
+  } | null>(null);
   const [feedback, setFeedback] = useState<string | null>(null);
   const [checkingUpdate, setCheckingUpdate] = useState(false);
   const [updateStatus, setUpdateStatus] = useState<{
@@ -127,6 +134,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
       setBiometryAvailable(info.available);
       setBiometryInfo(info.label);
     });
+    StorageService.getAutoBackupInfo().then(setAutoBackupInfo);
   }, []);
 
   const showToast = (msg: string) => {
@@ -162,6 +170,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
       const text = await file.text();
       const result = await StorageService.importBackup(text);
       await onDataImported();
+      StorageService.getAutoBackupInfo().then(setAutoBackupInfo);
       showToast(`${result.cardsCount} carte(s) et ${result.foldersCount} dossier(s) importés.`);
     } catch (err) {
       showToast(err instanceof Error ? err.message : 'Fichier invalide.');
@@ -219,7 +228,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
             </div>
           )}
 
-          {/* Personnalisation */}
+          {/* Personnalisation essentielle */}
           <section className="space-y-2">
             <h3 className="text-[11px] font-bold uppercase tracking-wider text-zinc-500 dark:text-zinc-400 hc-muted px-1.5">
               Personnalisation
@@ -273,54 +282,6 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                     );
                   })}
                 </div>
-              </div>
-
-              <div className="p-4 space-y-3">
-                <div className="flex items-center gap-3 text-sm font-bold text-zinc-900 dark:text-white">
-                  <IconBadge bg="bg-indigo-500/12 text-indigo-600 dark:text-indigo-400">
-                    <LayoutGrid className="w-4 h-4" fill="currentColor" fillOpacity={0.18} strokeWidth={2} />
-                  </IconBadge>
-                  Affichage des cartes
-                </div>
-                <div className="grid grid-cols-3 gap-2">
-                  {(
-                    [
-                      { id: 'cards', label: 'Cartes' },
-                      { id: 'grid', label: 'Grille' },
-                      { id: 'compact', label: 'Liste' },
-                    ] as { id: CardLayoutMode; label: string }[]
-                  ).map((mode) => (
-                    <button
-                      key={mode.id}
-                      type="button"
-                      onClick={() => onUpdateSettings({ ...settings, cardLayout: mode.id })}
-                      className={`py-2.5 rounded-xl text-xs font-bold transition-all active:scale-95 ${
-                        (settings.cardLayout || 'cards') === mode.id
-                          ? `${accent.primaryBtn} shadow-sm`
-                          : 'bg-[#F3F1EC] dark:bg-[#111113] text-zinc-600 dark:text-zinc-300 border border-zinc-200/70 dark:border-zinc-800'
-                      }`}
-                    >
-                      {mode.label}
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              <div className="flex items-center justify-between p-4 gap-3">
-                <div className="min-w-0">
-                  <span className="block font-bold text-sm text-zinc-900 dark:text-white">
-                    Barre des catégories sur l’accueil
-                  </span>
-                  <span className="block text-xs text-zinc-500 dark:text-zinc-400 hc-muted">
-                    Filtrer les dossiers en un appui sous le titre
-                  </span>
-                </div>
-                <ToggleSwitch
-                  checked={settings.showCategoryBar !== false}
-                  onChange={(v) => toggleSetting('showCategoryBar', v)}
-                  accentColor={settings.accentColor}
-                  label="Afficher la barre des catégories"
-                />
               </div>
             </div>
           </section>
@@ -405,169 +366,6 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   accentColor={settings.accentColor}
                   label="Contraste élevé"
                 />
-              </div>
-            </div>
-          </section>
-
-          {/* Mode Caisse & Orientation */}
-          <section className="space-y-2">
-            <h3 className="text-[11px] font-bold uppercase tracking-wider text-zinc-500 dark:text-zinc-400 hc-muted px-1.5">
-              Mode Caisse &amp; Orientation
-            </h3>
-            <div className="rounded-[22px] surface-card hc-surface divide-y divide-zinc-200/70 dark:divide-zinc-800/80">
-              <div className="flex items-center justify-between p-4 gap-3">
-                <div className="flex items-center gap-3 min-w-0">
-                  <IconBadge bg="bg-amber-500/15 text-amber-600 dark:text-amber-400">
-                    <Sun className="w-4 h-4" fill="currentColor" fillOpacity={0.2} strokeWidth={2} />
-                  </IconBadge>
-                  <div className="min-w-0">
-                    <span className="block font-bold text-sm text-zinc-900 dark:text-white">
-                      Luminosité 100 % automatique
-                    </span>
-                    <span className="block text-xs text-zinc-500 dark:text-zinc-400 hc-muted">
-                      Restaure le niveau d’origine à la fermeture
-                    </span>
-                  </div>
-                </div>
-                <ToggleSwitch
-                  checked={settings.autoMaxBrightness}
-                  onChange={(v) => toggleSetting('autoMaxBrightness', v)}
-                  accentColor={settings.accentColor}
-                  label="Luminosité 100 %"
-                />
-              </div>
-
-              <div className="p-4 space-y-3">
-                <div className="flex items-center gap-3">
-                  <IconBadge bg="bg-sky-500/15 text-sky-600 dark:text-sky-400">
-                    <RotateCw className="w-4 h-4" strokeWidth={2} />
-                  </IconBadge>
-                  <div>
-                    <span className="block font-bold text-sm text-zinc-900 dark:text-white">
-                      Orientation à l’ouverture d’une carte
-                    </span>
-                    <span className="block text-xs text-zinc-500 dark:text-zinc-400 hc-muted">
-                      Modifiable en un appui dans la carte affichée
-                    </span>
-                  </div>
-                </div>
-                <div className="grid grid-cols-2 gap-2">
-                  {(
-                    [
-                      { id: 'landscape', label: 'Paysage (défaut)' },
-                      { id: 'portrait', label: 'Portrait' },
-                    ] as { id: CheckoutOrientation; label: string }[]
-                  ).map((opt) => (
-                    <button
-                      key={opt.id}
-                      type="button"
-                      onClick={() =>
-                        onUpdateSettings({
-                          ...settings,
-                          defaultCheckoutOrientation: opt.id,
-                          autoLandscape: opt.id === 'landscape',
-                        })
-                      }
-                      className={`py-2.5 px-3 rounded-xl text-xs font-bold transition-all active:scale-95 ${
-                        (settings.defaultCheckoutOrientation || 'landscape') === opt.id
-                          ? `${accent.primaryBtn} shadow-sm`
-                          : 'bg-[#F3F1EC] dark:bg-[#111113] text-zinc-600 dark:text-zinc-300 border border-zinc-200/70 dark:border-zinc-800'
-                      }`}
-                    >
-                      {opt.label}
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              <div className="flex items-center justify-between p-4 gap-3">
-                <div className="flex items-center gap-3 min-w-0">
-                  <IconBadge bg="bg-blue-500/12 text-blue-600 dark:text-blue-400">
-                    <Smartphone className="w-4 h-4" strokeWidth={2} />
-                  </IconBadge>
-                  <div className="min-w-0">
-                    <span className="block font-bold text-sm text-zinc-900 dark:text-white">
-                      Bloquer toute l’app en Paysage
-                    </span>
-                    <span className="block text-xs text-zinc-500 dark:text-zinc-400 hc-muted">
-                      Maintient l’écran entier à l’horizontale
-                    </span>
-                  </div>
-                </div>
-                <ToggleSwitch
-                  checked={settings.lockAppLandscape}
-                  onChange={(v) => toggleSetting('lockAppLandscape', v)}
-                  accentColor={settings.accentColor}
-                  label="Bloquer toute l'application en Paysage"
-                />
-              </div>
-
-              <div className="flex items-center justify-between p-4 gap-3">
-                <div className="flex items-center gap-3 min-w-0">
-                  <IconBadge bg="bg-emerald-500/15 text-emerald-600 dark:text-emerald-400">
-                    <Zap className="w-4 h-4" fill="currentColor" fillOpacity={0.2} strokeWidth={2} />
-                  </IconBadge>
-                  <div className="min-w-0">
-                    <span className="block font-bold text-sm text-zinc-900 dark:text-white">
-                      Empêcher la mise en veille
-                    </span>
-                    <span className="block text-xs text-zinc-500 dark:text-zinc-400 hc-muted">
-                      Garde l’écran allumé pendant le passage en caisse
-                    </span>
-                  </div>
-                </div>
-                <ToggleSwitch
-                  checked={settings.keepAwake}
-                  onChange={(v) => toggleSetting('keepAwake', v)}
-                  accentColor={settings.accentColor}
-                  label="Empêcher la mise en veille"
-                />
-              </div>
-
-              <div className="p-4 space-y-3">
-                <div className="flex items-center gap-3">
-                  <IconBadge bg="bg-purple-500/12 text-purple-600 dark:text-purple-400">
-                    <Vibrate className="w-4 h-4" strokeWidth={2} />
-                  </IconBadge>
-                  <div>
-                    <span className="block font-bold text-sm text-zinc-900 dark:text-white">
-                      Intensité des vibrations
-                    </span>
-                    <span className="block text-xs text-zinc-500 dark:text-zinc-400 hc-muted">
-                      Appuyez sur un niveau pour le ressentir
-                    </span>
-                  </div>
-                </div>
-                <div className="grid grid-cols-4 gap-1.5">
-                  {(
-                    [
-                      { id: 'off', label: 'Aucun' },
-                      { id: 'subtle', label: 'Très doux' },
-                      { id: 'light', label: 'Doux' },
-                      { id: 'medium', label: 'Moyen' },
-                    ] as { id: HapticIntensity; label: string }[]
-                  ).map((item) => (
-                    <button
-                      key={item.id}
-                      type="button"
-                      onClick={async () => {
-                        await HapticService.test(item.id);
-                        await onUpdateSettings({
-                          ...settings,
-                          hapticIntensity: item.id,
-                          hapticFeedback: item.id !== 'off',
-                        });
-                      }}
-                      className={`py-2.5 px-1.5 rounded-xl text-[11px] font-bold transition-all active:scale-95 ${
-                        (settings.hapticIntensity || 'off') === item.id
-                          ? `${accent.primaryBtn} shadow-sm`
-                          : 'bg-[#F3F1EC] dark:bg-[#111113] text-zinc-600 dark:text-zinc-300 border border-zinc-200/70 dark:border-zinc-800'
-                      }`}
-                    >
-                      {item.label}
-                    </button>
-                  ))}
-                </div>
               </div>
             </div>
           </section>
@@ -681,10 +479,10 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
             </div>
           </section>
 
-          {/* Widgets Écran d'Accueil Android */}
+          {/* Widgets Écran d'Accueil & Tuile rapide */}
           <section className="space-y-2">
             <h3 className="text-[11px] font-bold uppercase tracking-wider text-zinc-500 dark:text-zinc-400 hc-muted px-1.5">
-              Widgets Écran d’Accueil
+              Widgets &amp; Accès rapide
             </h3>
 
             <div className="p-4 rounded-[22px] surface-card hc-surface space-y-4">
@@ -692,11 +490,17 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 <IconBadge bg="bg-blue-500/12 text-blue-600 dark:text-blue-400">
                   <Smartphone className="w-4 h-4" strokeWidth={2} />
                 </IconBadge>
-                <p className="text-xs text-zinc-600 dark:text-zinc-300 leading-relaxed">
-                  Appuyez longuement sur l’écran d’accueil de votre téléphone, choisissez{' '}
-                  <strong className="text-zinc-900 dark:text-white">Widgets</strong> puis{' '}
-                  <strong className="text-zinc-900 dark:text-white">Mes Cartes</strong>.
-                </p>
+                <div className="space-y-1 text-xs text-zinc-600 dark:text-zinc-300 leading-relaxed">
+                  <p>
+                    Appuyez longuement sur l’écran d’accueil de votre téléphone, choisissez{' '}
+                    <strong className="text-zinc-900 dark:text-white">Widgets</strong> puis{' '}
+                    <strong className="text-zinc-900 dark:text-white">Mes Cartes</strong>.
+                  </p>
+                  <p className="text-zinc-500 dark:text-zinc-400">
+                    Astuce : vous pouvez aussi ajouter la tuile{' '}
+                    <strong className="text-zinc-800 dark:text-zinc-200">Mes Cartes</strong> dans le volet rapide Wi-Fi / Bluetooth.
+                  </p>
+                </div>
               </div>
 
               {cards.length === 0 ? (
@@ -764,100 +568,362 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
             </div>
           </section>
 
-          {/* Sauvegarde & Transfert */}
+          {/* Accordéon Avancé */}
           <section className="space-y-2">
-            <h3 className="text-[11px] font-bold uppercase tracking-wider text-zinc-500 dark:text-zinc-400 hc-muted px-1.5">
-              Sauvegarde
-            </h3>
-
-            <div className="grid grid-cols-2 gap-2.5">
-              <button
-                type="button"
-                onClick={handleExport}
-                className="p-4 rounded-[20px] surface-card hc-surface text-left flex items-center gap-3 active:scale-[0.98] transition-transform"
-              >
-                <IconBadge bg="bg-blue-500/12 text-blue-600 dark:text-blue-400">
-                  <Download className="w-4 h-4" strokeWidth={2} />
+            <button
+              type="button"
+              onClick={() => setAdvancedOpen((v) => !v)}
+              className="w-full p-4 rounded-[22px] surface-card hc-surface flex items-center justify-between gap-3 text-left active:scale-[0.99] transition-transform"
+              aria-expanded={advancedOpen}
+            >
+              <div className="flex items-center gap-3">
+                <IconBadge bg="bg-zinc-500/12 text-zinc-700 dark:text-zinc-300">
+                  <SlidersHorizontal className="w-4 h-4" strokeWidth={2} />
                 </IconBadge>
                 <div>
-                  <p className="font-bold text-sm text-zinc-900 dark:text-white">Exporter</p>
-                  <p className="text-[11px] text-zinc-500">Fichier .json</p>
+                  <span className="block font-bold text-sm text-zinc-900 dark:text-white">
+                    Réglages avancés
+                  </span>
+                  <span className="block text-xs text-zinc-500 dark:text-zinc-400 hc-muted">
+                    Affichage, caisse, vibrations, sauvegarde et mises à jour
+                  </span>
                 </div>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => fileInputRef.current?.click()}
-                className="p-4 rounded-[20px] surface-card hc-surface text-left flex items-center gap-3 active:scale-[0.98] transition-transform"
-              >
-                <IconBadge bg="bg-emerald-500/12 text-emerald-600 dark:text-emerald-400">
-                  <Upload className="w-4 h-4" strokeWidth={2} />
-                </IconBadge>
-                <div>
-                  <p className="font-bold text-sm text-zinc-900 dark:text-white">Importer</p>
-                  <p className="text-[11px] text-zinc-500">Restaurer</p>
-                </div>
-              </button>
-
-              <input
-                ref={fileInputRef}
-                type="file"
-                accept=".json,application/json"
-                onChange={handleImportFile}
-                className="hidden"
-              />
-            </div>
-          </section>
-
-          {/* Mises à jour via GitHub */}
-          <section className="space-y-2">
-            <h3 className="text-[11px] font-bold uppercase tracking-wider text-zinc-500 dark:text-zinc-400 hc-muted px-1.5">
-              Mises à jour
-            </h3>
-            <div className="p-4 rounded-[22px] surface-card hc-surface space-y-3">
-              <div className="flex items-center justify-between gap-2">
-                <div>
-                  <p className="font-bold text-sm text-zinc-900 dark:text-white">
-                    Version v{APP_VERSION}
-                  </p>
-                  <p className="text-xs text-zinc-500 dark:text-zinc-400 hc-muted">
-                    Mises à jour directes sans perte de cartes
-                  </p>
-                </div>
-                <button
-                  type="button"
-                  disabled={checkingUpdate}
-                  onClick={handleCheckUpdate}
-                  className={`px-3.5 py-2.5 rounded-xl text-xs font-bold flex items-center gap-1.5 shrink-0 shadow-sm disabled:opacity-50 active:scale-95 transition-transform ${accent.primaryBtn}`}
-                >
-                  {checkingUpdate ? (
-                    <Loader2 className="w-3.5 h-3.5 animate-spin" strokeWidth={2} />
-                  ) : (
-                    <RefreshCw className="w-3.5 h-3.5" strokeWidth={2} />
-                  )}
-                  Vérifier
-                </button>
               </div>
+              <ChevronDown
+                className={`w-5 h-5 text-zinc-400 transition-transform duration-200 ${
+                  advancedOpen ? 'rotate-180' : ''
+                }`}
+                strokeWidth={2}
+              />
+            </button>
 
-              {updateStatus && (
-                <div className="p-3 rounded-xl bg-[#F3F1EC] dark:bg-[#111113] border border-zinc-200/80 dark:border-zinc-800 space-y-2">
-                  <p className="text-xs text-zinc-700 dark:text-zinc-200 leading-relaxed">
-                    {updateStatus.message}
-                  </p>
-                  {updateStatus.downloadUrl && (
-                    <a
-                      href={updateStatus.downloadUrl}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold ${accent.primaryBtn}`}
-                    >
-                      <ExternalLink className="w-3.5 h-3.5" strokeWidth={2} />
-                      Ouvrir GitHub Releases
-                    </a>
-                  )}
-                </div>
+            <AnimatePresence initial={false}>
+              {advancedOpen && (
+                <motion.div
+                  initial={{ opacity: 0, height: 0 }}
+                  animate={{ opacity: 1, height: 'auto' }}
+                  exit={{ opacity: 0, height: 0 }}
+                  transition={{ duration: 0.2 }}
+                  className="overflow-hidden space-y-5 pt-2"
+                >
+                  {/* Affichage accueil */}
+                  <div className="rounded-[22px] surface-card hc-surface divide-y divide-zinc-200/70 dark:divide-zinc-800/80">
+                    <div className="p-4 space-y-3">
+                      <div className="flex items-center gap-3 text-sm font-bold text-zinc-900 dark:text-white">
+                        <IconBadge bg="bg-indigo-500/12 text-indigo-600 dark:text-indigo-400">
+                          <LayoutGrid className="w-4 h-4" fill="currentColor" fillOpacity={0.18} strokeWidth={2} />
+                        </IconBadge>
+                        Affichage des cartes
+                      </div>
+                      <div className="grid grid-cols-3 gap-2">
+                        {(
+                          [
+                            { id: 'cards', label: 'Cartes' },
+                            { id: 'grid', label: 'Grille' },
+                            { id: 'compact', label: 'Liste' },
+                          ] as { id: CardLayoutMode; label: string }[]
+                        ).map((mode) => (
+                          <button
+                            key={mode.id}
+                            type="button"
+                            onClick={() => onUpdateSettings({ ...settings, cardLayout: mode.id })}
+                            className={`py-2.5 rounded-xl text-xs font-bold transition-all active:scale-95 ${
+                              (settings.cardLayout || 'cards') === mode.id
+                                ? `${accent.primaryBtn} shadow-sm`
+                                : 'bg-[#F3F1EC] dark:bg-[#111113] text-zinc-600 dark:text-zinc-300 border border-zinc-200/70 dark:border-zinc-800'
+                            }`}
+                          >
+                            {mode.label}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+
+                    <div className="flex items-center justify-between p-4 gap-3">
+                      <div className="min-w-0">
+                        <span className="block font-bold text-sm text-zinc-900 dark:text-white">
+                          Barre des catégories sur l’accueil
+                        </span>
+                        <span className="block text-xs text-zinc-500 dark:text-zinc-400 hc-muted">
+                          Filtrer les dossiers en un appui sous le titre
+                        </span>
+                      </div>
+                      <ToggleSwitch
+                        checked={settings.showCategoryBar !== false}
+                        onChange={(v) => toggleSetting('showCategoryBar', v)}
+                        accentColor={settings.accentColor}
+                        label="Afficher la barre des catégories"
+                      />
+                    </div>
+                  </div>
+
+                  {/* Mode Caisse, Orientation & Vibrations */}
+                  <div className="rounded-[22px] surface-card hc-surface divide-y divide-zinc-200/70 dark:divide-zinc-800/80">
+                    <div className="flex items-center justify-between p-4 gap-3">
+                      <div className="flex items-center gap-3 min-w-0">
+                        <IconBadge bg="bg-amber-500/15 text-amber-600 dark:text-amber-400">
+                          <Sun className="w-4 h-4" fill="currentColor" fillOpacity={0.2} strokeWidth={2} />
+                        </IconBadge>
+                        <div className="min-w-0">
+                          <span className="block font-bold text-sm text-zinc-900 dark:text-white">
+                            Luminosité 100 % automatique
+                          </span>
+                          <span className="block text-xs text-zinc-500 dark:text-zinc-400 hc-muted">
+                            Restaure le niveau d’origine à la fermeture
+                          </span>
+                        </div>
+                      </div>
+                      <ToggleSwitch
+                        checked={settings.autoMaxBrightness}
+                        onChange={(v) => toggleSetting('autoMaxBrightness', v)}
+                        accentColor={settings.accentColor}
+                        label="Luminosité 100 %"
+                      />
+                    </div>
+
+                    <div className="p-4 space-y-3">
+                      <div className="flex items-center gap-3">
+                        <IconBadge bg="bg-sky-500/15 text-sky-600 dark:text-sky-400">
+                          <RotateCw className="w-4 h-4" strokeWidth={2} />
+                        </IconBadge>
+                        <div>
+                          <span className="block font-bold text-sm text-zinc-900 dark:text-white">
+                            Orientation à l’ouverture d’une carte
+                          </span>
+                          <span className="block text-xs text-zinc-500 dark:text-zinc-400 hc-muted">
+                            Modifiable en un appui dans la carte affichée
+                          </span>
+                        </div>
+                      </div>
+                      <div className="grid grid-cols-2 gap-2">
+                        {(
+                          [
+                            { id: 'landscape', label: 'Paysage (défaut)' },
+                            { id: 'portrait', label: 'Portrait' },
+                          ] as { id: CheckoutOrientation; label: string }[]
+                        ).map((opt) => (
+                          <button
+                            key={opt.id}
+                            type="button"
+                            onClick={() =>
+                              onUpdateSettings({
+                                ...settings,
+                                defaultCheckoutOrientation: opt.id,
+                                autoLandscape: opt.id === 'landscape',
+                              })
+                            }
+                            className={`py-2.5 px-3 rounded-xl text-xs font-bold transition-all active:scale-95 ${
+                              (settings.defaultCheckoutOrientation || 'landscape') === opt.id
+                                ? `${accent.primaryBtn} shadow-sm`
+                                : 'bg-[#F3F1EC] dark:bg-[#111113] text-zinc-600 dark:text-zinc-300 border border-zinc-200/70 dark:border-zinc-800'
+                            }`}
+                          >
+                            {opt.label}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+
+                    <div className="flex items-center justify-between p-4 gap-3">
+                      <div className="flex items-center gap-3 min-w-0">
+                        <IconBadge bg="bg-blue-500/12 text-blue-600 dark:text-blue-400">
+                          <Smartphone className="w-4 h-4" strokeWidth={2} />
+                        </IconBadge>
+                        <div className="min-w-0">
+                          <span className="block font-bold text-sm text-zinc-900 dark:text-white">
+                            Bloquer toute l’app en Paysage
+                          </span>
+                          <span className="block text-xs text-zinc-500 dark:text-zinc-400 hc-muted">
+                            Maintient l’écran entier à l’horizontale
+                          </span>
+                        </div>
+                      </div>
+                      <ToggleSwitch
+                        checked={settings.lockAppLandscape}
+                        onChange={(v) => toggleSetting('lockAppLandscape', v)}
+                        accentColor={settings.accentColor}
+                        label="Bloquer toute l'application en Paysage"
+                      />
+                    </div>
+
+                    <div className="flex items-center justify-between p-4 gap-3">
+                      <div className="flex items-center gap-3 min-w-0">
+                        <IconBadge bg="bg-emerald-500/15 text-emerald-600 dark:text-emerald-400">
+                          <Zap className="w-4 h-4" fill="currentColor" fillOpacity={0.2} strokeWidth={2} />
+                        </IconBadge>
+                        <div className="min-w-0">
+                          <span className="block font-bold text-sm text-zinc-900 dark:text-white">
+                            Empêcher la mise en veille
+                          </span>
+                          <span className="block text-xs text-zinc-500 dark:text-zinc-400 hc-muted">
+                            Garde l’écran allumé pendant le passage en caisse
+                          </span>
+                        </div>
+                      </div>
+                      <ToggleSwitch
+                        checked={settings.keepAwake}
+                        onChange={(v) => toggleSetting('keepAwake', v)}
+                        accentColor={settings.accentColor}
+                        label="Empêcher la mise en veille"
+                      />
+                    </div>
+
+                    <div className="p-4 space-y-3">
+                      <div className="flex items-center gap-3">
+                        <IconBadge bg="bg-purple-500/12 text-purple-600 dark:text-purple-400">
+                          <Vibrate className="w-4 h-4" strokeWidth={2} />
+                        </IconBadge>
+                        <div>
+                          <span className="block font-bold text-sm text-zinc-900 dark:text-white">
+                            Intensité des vibrations
+                          </span>
+                          <span className="block text-xs text-zinc-500 dark:text-zinc-400 hc-muted">
+                            Appuyez sur un niveau pour le ressentir
+                          </span>
+                        </div>
+                      </div>
+                      <div className="grid grid-cols-4 gap-1.5">
+                        {(
+                          [
+                            { id: 'off', label: 'Aucun' },
+                            { id: 'subtle', label: 'Très doux' },
+                            { id: 'light', label: 'Doux' },
+                            { id: 'medium', label: 'Moyen' },
+                          ] as { id: HapticIntensity; label: string }[]
+                        ).map((item) => (
+                          <button
+                            key={item.id}
+                            type="button"
+                            onClick={async () => {
+                              await HapticService.test(item.id);
+                              await onUpdateSettings({
+                                ...settings,
+                                hapticIntensity: item.id,
+                                hapticFeedback: item.id !== 'off',
+                              });
+                            }}
+                            className={`py-2.5 px-1.5 rounded-xl text-[11px] font-bold transition-all active:scale-95 ${
+                              (settings.hapticIntensity || 'off') === item.id
+                                ? `${accent.primaryBtn} shadow-sm`
+                                : 'bg-[#F3F1EC] dark:bg-[#111113] text-zinc-600 dark:text-zinc-300 border border-zinc-200/70 dark:border-zinc-800'
+                            }`}
+                          >
+                            {item.label}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Sauvegarde automatique Android + Export/Import JSON */}
+                  <div className="space-y-2.5">
+                    <div className="p-4 rounded-[22px] surface-card hc-surface flex items-start gap-3">
+                      <IconBadge bg="bg-emerald-500/15 text-emerald-600 dark:text-emerald-400">
+                        <ShieldCheck className="w-4 h-4" strokeWidth={2} />
+                      </IconBadge>
+                      <div className="min-w-0">
+                        <p className="font-bold text-sm text-zinc-900 dark:text-white">
+                          Sauvegarde automatique Android
+                        </p>
+                        <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-0.5 leading-relaxed">
+                          Vos cartes, dossiers et réglages de sécurité sont synchronisés automatiquement avec la sauvegarde Google du téléphone.
+                        </p>
+                        {autoBackupInfo && (
+                          <p className="text-[11px] font-semibold text-emerald-600 dark:text-emerald-400 mt-1">
+                            Miroir prêt : {autoBackupInfo.cardsCount} carte(s) ·{' '}
+                            {new Date(autoBackupInfo.updatedAt).toLocaleDateString('fr-FR')}
+                          </p>
+                        )}
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-2 gap-2.5">
+                      <button
+                        type="button"
+                        onClick={handleExport}
+                        className="p-4 rounded-[20px] surface-card hc-surface text-left flex items-center gap-3 active:scale-[0.98] transition-transform"
+                      >
+                        <IconBadge bg="bg-blue-500/12 text-blue-600 dark:text-blue-400">
+                          <Download className="w-4 h-4" strokeWidth={2} />
+                        </IconBadge>
+                        <div>
+                          <p className="font-bold text-sm text-zinc-900 dark:text-white">Exporter</p>
+                          <p className="text-[11px] text-zinc-500">Fichier .json</p>
+                        </div>
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => fileInputRef.current?.click()}
+                        className="p-4 rounded-[20px] surface-card hc-surface text-left flex items-center gap-3 active:scale-[0.98] transition-transform"
+                      >
+                        <IconBadge bg="bg-emerald-500/12 text-emerald-600 dark:text-emerald-400">
+                          <Upload className="w-4 h-4" strokeWidth={2} />
+                        </IconBadge>
+                        <div>
+                          <p className="font-bold text-sm text-zinc-900 dark:text-white">Importer</p>
+                          <p className="text-[11px] text-zinc-500">Restaurer</p>
+                        </div>
+                      </button>
+
+                      <input
+                        ref={fileInputRef}
+                        type="file"
+                        accept=".json,application/json"
+                        onChange={handleImportFile}
+                        className="hidden"
+                      />
+                    </div>
+                  </div>
+
+                  {/* Mises à jour via GitHub */}
+                  <div className="p-4 rounded-[22px] surface-card hc-surface space-y-3">
+                    <div className="flex items-center justify-between gap-2">
+                      <div>
+                        <p className="font-bold text-sm text-zinc-900 dark:text-white">
+                          Version v{APP_VERSION}
+                        </p>
+                        <p className="text-xs text-zinc-500 dark:text-zinc-400 hc-muted">
+                          Mises à jour directes sans perte de cartes
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        disabled={checkingUpdate}
+                        onClick={handleCheckUpdate}
+                        className={`px-3.5 py-2.5 rounded-xl text-xs font-bold flex items-center gap-1.5 shrink-0 shadow-sm disabled:opacity-50 active:scale-95 transition-transform ${accent.primaryBtn}`}
+                      >
+                        {checkingUpdate ? (
+                          <Loader2 className="w-3.5 h-3.5 animate-spin" strokeWidth={2} />
+                        ) : (
+                          <RefreshCw className="w-3.5 h-3.5" strokeWidth={2} />
+                        )}
+                        Vérifier
+                      </button>
+                    </div>
+
+                    {updateStatus && (
+                      <div className="p-3 rounded-xl bg-[#F3F1EC] dark:bg-[#111113] border border-zinc-200/80 dark:border-zinc-800 space-y-2">
+                        <p className="text-xs text-zinc-700 dark:text-zinc-200 leading-relaxed">
+                          {updateStatus.message}
+                        </p>
+                        {updateStatus.downloadUrl && (
+                          <a
+                            href={updateStatus.downloadUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold ${accent.primaryBtn}`}
+                          >
+                            <ExternalLink className="w-3.5 h-3.5" strokeWidth={2} />
+                            Ouvrir GitHub Releases
+                          </a>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                </motion.div>
               )}
-            </div>
+            </AnimatePresence>
           </section>
 
           <p className="text-center text-xs font-medium text-zinc-400 dark:text-zinc-500 hc-muted pb-2">

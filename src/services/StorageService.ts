@@ -13,6 +13,33 @@ import {
 } from '../types';
 
 const SETTINGS_KEY = 'mescartes_settings_v2';
+const AUTOBACKUP_KEY = 'mescartes_autobackup_v1';
+
+interface AutoBackupMirror {
+  version: number;
+  updatedAt: number;
+  folders: CardFolder[];
+  cards: LoyaltyCard[];
+  security?: {
+    lockOnStartup: boolean;
+    lockScope: AppSettings['lockScope'];
+    biometricEnabled: boolean;
+    pinLength: 4 | 6;
+    pinHash: string | null;
+    pinSalt: string | null;
+  };
+}
+
+function stripBase64FromCard(card: LoyaltyCard): LoyaltyCard {
+  const cleaned: LoyaltyCard = { ...card };
+  if (cleaned.domain && cleaned.domain.startsWith('data:image/')) {
+    cleaned.domain = '';
+  }
+  if (cleaned.notes && cleaned.notes.includes('data:image/')) {
+    cleaned.notes = cleaned.notes.replace(/data:image\/[^\s]+/g, '').trim() || undefined;
+  }
+  return cleaned;
+}
 
 export const DEFAULT_SETTINGS: AppSettings = {
   theme: 'auto',
@@ -115,7 +142,60 @@ class StorageServiceImpl {
     folders: CardFolder[];
     settings: AppSettings;
   }> {
-    const settings = await this.loadSettings();
+    let settings = await this.loadSettings();
+
+    const existingCardCount = await db.cards.count();
+    const existingFolderCount = await db.folders.count();
+
+    // Restauration transparente depuis le miroir Android Auto Backup (Preferences)
+    if (existingCardCount === 0) {
+      try {
+        const { value } = await Preferences.get({ key: AUTOBACKUP_KEY });
+        if (value) {
+          const mirror = JSON.parse(value) as Partial<AutoBackupMirror>;
+          if (mirror && Array.isArray(mirror.cards) && mirror.cards.length > 0) {
+            await db.transaction('rw', db.folders, db.cards, async () => {
+              if (Array.isArray(mirror.folders) && mirror.folders.length > 0) {
+                await db.folders.bulkPut(mirror.folders);
+              }
+              await db.cards.bulkPut(mirror.cards!);
+            });
+          } else if (
+            existingFolderCount === 0 &&
+            mirror &&
+            Array.isArray(mirror.folders) &&
+            mirror.folders.length > 0
+          ) {
+            await db.folders.bulkPut(mirror.folders);
+          }
+
+          if (mirror?.security) {
+            const nextSettings: AppSettings = {
+              ...settings,
+              lockOnStartup:
+                typeof mirror.security.lockOnStartup === 'boolean'
+                  ? mirror.security.lockOnStartup
+                  : settings.lockOnStartup,
+              lockScope: mirror.security.lockScope || settings.lockScope,
+              biometricEnabled:
+                typeof mirror.security.biometricEnabled === 'boolean'
+                  ? mirror.security.biometricEnabled
+                  : settings.biometricEnabled,
+              pinLength: mirror.security.pinLength || settings.pinLength,
+              pinHash: settings.pinHash ?? mirror.security.pinHash ?? null,
+              pinSalt: settings.pinSalt ?? mirror.security.pinSalt ?? null,
+            };
+            settings = nextSettings;
+            await Preferences.set({
+              key: SETTINGS_KEY,
+              value: JSON.stringify(nextSettings),
+            });
+          }
+        }
+      } catch {
+        // Miroir absent ou illisible : initialisation standard
+      }
+    }
 
     const folderCount = await db.folders.count();
     if (folderCount === 0) {
@@ -123,7 +203,53 @@ class StorageServiceImpl {
     }
 
     const [cards, folders] = await Promise.all([this.getCards(), this.getFolders()]);
+    if (cards.length > 0 || folders.length > 0) {
+      this.syncAutoBackupMirror(settings).catch(() => {});
+    }
     return { cards, folders, settings };
+  }
+
+  private async syncAutoBackupMirror(overrideSettings?: AppSettings): Promise<void> {
+    const [cards, folders, settings] = await Promise.all([
+      this.getCards(),
+      this.getFolders(),
+      overrideSettings ? Promise.resolve(overrideSettings) : this.loadSettings(),
+    ]);
+
+    const payload: AutoBackupMirror = {
+      version: 1,
+      updatedAt: Date.now(),
+      folders: folders.map((f) => ({ ...f })),
+      cards: cards.map(stripBase64FromCard),
+      security: {
+        lockOnStartup: settings.lockOnStartup,
+        lockScope: settings.lockScope,
+        biometricEnabled: settings.biometricEnabled,
+        pinLength: settings.pinLength,
+        pinHash: settings.pinHash,
+        pinSalt: settings.pinSalt,
+      },
+    };
+
+    await Preferences.set({
+      key: AUTOBACKUP_KEY,
+      value: JSON.stringify(payload),
+    });
+  }
+
+  async getAutoBackupInfo(): Promise<{ updatedAt: number; cardsCount: number } | null> {
+    try {
+      const { value } = await Preferences.get({ key: AUTOBACKUP_KEY });
+      if (!value) return null;
+      const mirror = JSON.parse(value) as Partial<AutoBackupMirror>;
+      if (!mirror || !Array.isArray(mirror.cards)) return null;
+      return {
+        updatedAt: mirror.updatedAt || Date.now(),
+        cardsCount: mirror.cards.length,
+      };
+    } catch {
+      return null;
+    }
   }
 
   async loadSettings(): Promise<AppSettings> {
@@ -164,6 +290,7 @@ class StorageServiceImpl {
       key: SETTINGS_KEY,
       value: JSON.stringify(settings),
     });
+    this.syncAutoBackupMirror(settings).catch(() => {});
   }
 
   async getCards(): Promise<LoyaltyCard[]> {
@@ -176,15 +303,18 @@ class StorageServiceImpl {
 
   async saveCard(card: LoyaltyCard): Promise<void> {
     await db.cards.put(card);
+    this.syncAutoBackupMirror().catch(() => {});
   }
 
   async deleteCard(cardId: string): Promise<void> {
     await db.cards.delete(cardId);
+    this.syncAutoBackupMirror().catch(() => {});
   }
 
   async bulkDeleteCards(cardIds: string[]): Promise<void> {
     if (cardIds.length === 0) return;
     await db.cards.bulkDelete(cardIds);
+    this.syncAutoBackupMirror().catch(() => {});
   }
 
   async bulkUpdateCardsFolders(
@@ -212,6 +342,7 @@ class StorageServiceImpl {
       });
       await db.cards.bulkPut(updated);
     });
+    this.syncAutoBackupMirror().catch(() => {});
   }
 
   async incrementCardUsage(cardId: string): Promise<LoyaltyCard | undefined> {
@@ -233,6 +364,7 @@ class StorageServiceImpl {
 
   async saveFolder(folder: CardFolder): Promise<void> {
     await db.folders.put(folder);
+    this.syncAutoBackupMirror().catch(() => {});
   }
 
   async reorderFolders(orderedFolders: CardFolder[]): Promise<void> {
@@ -241,6 +373,7 @@ class StorageServiceImpl {
       order: index + 1,
     }));
     await db.folders.bulkPut(updated);
+    this.syncAutoBackupMirror().catch(() => {});
   }
 
   async deleteFolder(folderId: string): Promise<void> {
@@ -263,6 +396,7 @@ class StorageServiceImpl {
       );
     }
     await db.folders.delete(folderId);
+    this.syncAutoBackupMirror().catch(() => {});
   }
 
   async exportBackup(): Promise<{ fileName: string; shared: boolean }> {
@@ -323,6 +457,8 @@ class StorageServiceImpl {
         await db.cards.bulkPut(parsed.cards);
       }
     });
+
+    this.syncAutoBackupMirror().catch(() => {});
 
     return {
       cardsCount: parsed.cards.length,

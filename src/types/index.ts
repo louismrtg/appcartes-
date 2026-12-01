@@ -1,5 +1,5 @@
-export const APP_VERSION = '2.4.0';
-export const NATIVE_SHELL_VERSION = 2;
+export const APP_VERSION = '2.5.0';
+export const NATIVE_SHELL_VERSION = 3;
 export const GITHUB_REPO = 'louismrtg/appcartes-';
 
 export type SortMode = 'default' | 'most_used' | 'recent' | 'alpha';
