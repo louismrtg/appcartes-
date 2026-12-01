@@ -1841,6 +1841,46 @@ function patchGradleMinSdkIfNeeded() {
   console.log('android/variables.gradle configure (minSdkVersion = 24).');
 }
 
+function syncVersionManifest() {
+  const pkgPath = path.join(ROOT_DIR, 'package.json');
+  const typesPath = path.join(ROOT_DIR, 'src', 'types', 'index.ts');
+  const versionJsonPath = path.join(ROOT_DIR, 'version.json');
+  if (!fs.existsSync(pkgPath) || !fs.existsSync(typesPath)) return;
+
+  const pkgVersion = JSON.parse(fs.readFileSync(pkgPath, 'utf8')).version || '1.0.0';
+  const typesContent = fs.readFileSync(typesPath, 'utf8');
+  const nativeMatch = typesContent.match(/NATIVE_SHELL_VERSION\s*=\s*(\d+)/);
+  const repoMatch = typesContent.match(/GITHUB_REPO\s*=\s*['"]([^'"]+)['"]/);
+  const nativeVersion = nativeMatch ? Number.parseInt(nativeMatch[1], 10) : 1;
+  const repo = repoMatch ? repoMatch[1] : 'louismrtg/appcartes-';
+
+  let existingNotes =
+    'Nouvelle mise à jour disponible avec améliorations et correctifs.';
+  if (fs.existsSync(versionJsonPath)) {
+    try {
+      const existing = JSON.parse(fs.readFileSync(versionJsonPath, 'utf8'));
+      if (existing.notes) existingNotes = existing.notes;
+    } catch {
+      // Ignorer
+    }
+  }
+
+  const tagName = `v${pkgVersion}`;
+  const manifestData = {
+    version: pkgVersion,
+    tagName,
+    nativeVersion,
+    notes: existingNotes,
+    apkUrl: `https://github.com/${repo}/releases/download/${tagName}/app-release.apk`,
+    otaBundleUrl: `https://github.com/${repo}/releases/download/${tagName}/web-bundle.zip`,
+    releaseUrl: `https://github.com/${repo}/releases/tag/${tagName}`,
+  };
+
+  fs.writeFileSync(versionJsonPath, `${JSON.stringify(manifestData, null, 2)}\n`, 'utf8');
+  console.log(`version.json synchronise (version=${pkgVersion}, nativeVersion=${nativeVersion}).`);
+}
+
+syncVersionManifest();
 patchAppBuildGradle();
 patchManifest();
 patchStringsXml();

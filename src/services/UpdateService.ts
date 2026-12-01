@@ -18,6 +18,16 @@ export type UpdateCheckResult =
   | { status: 'offline' }
   | { status: 'unavailable'; releaseUrl: string };
 
+interface RemoteReleaseInfo {
+  version: string;
+  tagName: string;
+  nativeVersion: number;
+  notes: string;
+  otaBundleUrl?: string;
+  apkUrl?: string;
+  releaseUrl: string;
+}
+
 interface ApkUpdaterPluginInterface {
   downloadAndInstall(options: { url: string }): Promise<{ started: boolean }>;
   downloadAndApplyOta(options: { url: string; version: string }): Promise<{ applied: boolean }>;
@@ -64,6 +74,117 @@ function cleanReleaseNotes(body: string): string {
     .trim();
 }
 
+async function fetchWithTimeout(
+  url: string,
+  init: RequestInit,
+  timeoutMs: number
+): Promise<Response> {
+  const controller = new AbortController();
+  const timeoutId = window.setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    return await fetch(url, {
+      ...init,
+      signal: controller.signal,
+    });
+  } finally {
+    window.clearTimeout(timeoutId);
+  }
+}
+
+async function fetchFromVersionManifest(
+  fallbackReleaseUrl: string
+): Promise<RemoteReleaseInfo | null> {
+  try {
+    // Requête GET simple sans en-tête personnalisé pour éviter tout preflight CORS et limite 60 req/h
+    const response = await fetchWithTimeout(
+      `https://raw.githubusercontent.com/${GITHUB_REPO}/main/version.json?t=${Date.now()}`,
+      { cache: 'no-store' },
+      6000
+    );
+    if (!response.ok) return null;
+
+    const data = (await response.json()) as {
+      version?: string;
+      tagName?: string;
+      nativeVersion?: number;
+      notes?: string;
+      otaBundleUrl?: string;
+      apkUrl?: string;
+      releaseUrl?: string;
+    };
+
+    const version = (data.version || '').trim().replace(/^v/i, '');
+    if (!version) return null;
+
+    const tagName = (data.tagName || `v${version}`).trim();
+    return {
+      version,
+      tagName,
+      nativeVersion:
+        typeof data.nativeVersion === 'number' && Number.isFinite(data.nativeVersion)
+          ? data.nativeVersion
+          : NATIVE_SHELL_VERSION,
+      notes: (data.notes || '').trim(),
+      otaBundleUrl:
+        data.otaBundleUrl ||
+        `https://github.com/${GITHUB_REPO}/releases/download/${tagName}/web-bundle.zip`,
+      apkUrl:
+        data.apkUrl ||
+        `https://github.com/${GITHUB_REPO}/releases/download/${tagName}/app-release.apk`,
+      releaseUrl: data.releaseUrl || fallbackReleaseUrl,
+    };
+  } catch {
+    return null;
+  }
+}
+
+async function fetchFromGitHubApi(
+  fallbackReleaseUrl: string
+): Promise<RemoteReleaseInfo | null> {
+  try {
+    const response = await fetchWithTimeout(
+      `https://api.github.com/repos/${GITHUB_REPO}/releases/latest`,
+      {
+        headers: { Accept: 'application/vnd.github+json' },
+        cache: 'no-store',
+      },
+      5000
+    );
+    if (!response.ok) return null;
+
+    const data = (await response.json()) as {
+      tag_name?: string;
+      body?: string;
+      html_url?: string;
+      assets?: Array<{ name: string; browser_download_url: string }>;
+    };
+
+    const rawTag = (data.tag_name || '').trim();
+    const version = rawTag.replace(/^v/i, '');
+    if (!version) return null;
+
+    const rawBody = data.body || '';
+    const otaAsset = data.assets?.find(
+      (a) => a.name.toLowerCase() === 'web-bundle.zip'
+    );
+    const apkAsset = data.assets?.find((a) =>
+      a.name.toLowerCase().endsWith('.apk')
+    );
+
+    return {
+      version,
+      tagName: rawTag,
+      nativeVersion: parseNativeVersionFromBody(rawBody),
+      notes: cleanReleaseNotes(rawBody),
+      otaBundleUrl: otaAsset?.browser_download_url,
+      apkUrl: apkAsset?.browser_download_url,
+      releaseUrl: data.html_url || fallbackReleaseUrl,
+    };
+  } catch {
+    return null;
+  }
+}
+
 class UpdateServiceImpl {
   async checkForUpdate(): Promise<UpdateCheckResult> {
     const fallbackReleaseUrl = `https://github.com/${GITHUB_REPO}/releases`;
@@ -72,73 +193,38 @@ class UpdateServiceImpl {
       return { status: 'offline' };
     }
 
-    const controller = new AbortController();
-    const timeoutId = window.setTimeout(() => controller.abort(), 4500);
+    const remote =
+      (await fetchFromVersionManifest(fallbackReleaseUrl)) ||
+      (await fetchFromGitHubApi(fallbackReleaseUrl));
 
-    try {
-      const response = await fetch(
-        `https://api.github.com/repos/${GITHUB_REPO}/releases/latest`,
-        {
-          headers: { Accept: 'application/vnd.github+json' },
-          signal: controller.signal,
-          cache: 'no-store',
-        }
-      );
-
-      if (!response.ok) {
-        return { status: 'unavailable', releaseUrl: fallbackReleaseUrl };
-      }
-
-      const data = (await response.json()) as {
-        tag_name?: string;
-        body?: string;
-        html_url?: string;
-        assets?: Array<{ name: string; browser_download_url: string }>;
-      };
-
-      const rawTag = (data.tag_name || '').trim();
-      const remoteVersion = rawTag.replace(/^v/i, '');
-      const releaseUrl = data.html_url || fallbackReleaseUrl;
-      const rawBody = data.body || '';
-      const requiredNativeVersion = parseNativeVersionFromBody(rawBody);
-
-      const otaAsset = data.assets?.find(
-        (a) => a.name.toLowerCase() === 'web-bundle.zip'
-      );
-      const apkAsset = data.assets?.find((a) =>
-        a.name.toLowerCase().endsWith('.apk')
-      );
-
-      const canUseOta =
-        Capacitor.isNativePlatform() &&
-        Boolean(otaAsset?.browser_download_url) &&
-        requiredNativeVersion <= NATIVE_SHELL_VERSION;
-
-      if (
-        remoteVersion &&
-        compareVersions(remoteVersion, APP_VERSION) > 0 &&
-        (canUseOta || Boolean(apkAsset?.browser_download_url))
-      ) {
-        return {
-          status: 'available',
-          update: {
-            version: remoteVersion,
-            tagName: rawTag,
-            notes: cleanReleaseNotes(rawBody),
-            updateType: canUseOta ? 'ota' : 'apk',
-            otaBundleUrl: otaAsset?.browser_download_url,
-            apkUrl: apkAsset?.browser_download_url,
-            releaseUrl,
-          },
-        };
-      }
-
-      return { status: 'up-to-date', latestVersion: remoteVersion || APP_VERSION };
-    } catch {
+    if (!remote) {
       return { status: 'unavailable', releaseUrl: fallbackReleaseUrl };
-    } finally {
-      window.clearTimeout(timeoutId);
     }
+
+    const canUseOta =
+      Capacitor.isNativePlatform() &&
+      Boolean(remote.otaBundleUrl) &&
+      remote.nativeVersion <= NATIVE_SHELL_VERSION;
+
+    if (
+      compareVersions(remote.version, APP_VERSION) > 0 &&
+      (canUseOta || Boolean(remote.apkUrl))
+    ) {
+      return {
+        status: 'available',
+        update: {
+          version: remote.version,
+          tagName: remote.tagName,
+          notes: remote.notes,
+          updateType: canUseOta ? 'ota' : 'apk',
+          otaBundleUrl: remote.otaBundleUrl,
+          apkUrl: remote.apkUrl,
+          releaseUrl: remote.releaseUrl,
+        },
+      };
+    }
+
+    return { status: 'up-to-date', latestVersion: remote.version || APP_VERSION };
   }
 
   isDismissedForSession(version: string): boolean {

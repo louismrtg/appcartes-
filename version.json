@@ -1,0 +1,9 @@
+{
+  "version": "2.6.1",
+  "tagName": "v2.6.1",
+  "nativeVersion": 4,
+  "notes": "Correction de la vérification directe des mises à jour sans limite API GitHub, menu instantané, détection magasin par géolocalisation et code de secours PIN.",
+  "apkUrl": "https://github.com/louismrtg/appcartes-/releases/download/v2.6.1/app-release.apk",
+  "otaBundleUrl": "https://github.com/louismrtg/appcartes-/releases/download/v2.6.1/web-bundle.zip",
+  "releaseUrl": "https://github.com/louismrtg/appcartes-/releases/tag/v2.6.1"
+}
