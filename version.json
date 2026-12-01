@@ -1,9 +1,9 @@
 {
-  "version": "2.6.3",
-  "tagName": "v2.6.3",
+  "version": "2.6.4",
+  "tagName": "v2.6.4",
   "nativeVersion": 4,
-  "notes": "Détection de magasin en 3 branches (local hors-ligne, OpenStreetMap Overpass en ligne et apprentissage automatique au clic).",
-  "apkUrl": "https://github.com/louismrtg/appcartes-/releases/download/v2.6.3/app-release.apk",
-  "otaBundleUrl": "https://github.com/louismrtg/appcartes-/releases/download/v2.6.3/web-bundle.zip",
-  "releaseUrl": "https://github.com/louismrtg/appcartes-/releases/tag/v2.6.3"
+  "notes": "Bannière de proximité aux couleurs exactes de la carte sur 2 lignes complètes et choix multi-magasins (jusqu'à 3 enseignes simultanées).",
+  "apkUrl": "https://github.com/louismrtg/appcartes-/releases/download/v2.6.4/app-release.apk",
+  "otaBundleUrl": "https://github.com/louismrtg/appcartes-/releases/download/v2.6.4/web-bundle.zip",
+  "releaseUrl": "https://github.com/louismrtg/appcartes-/releases/tag/v2.6.4"
 }

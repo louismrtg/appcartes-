@@ -117,8 +117,8 @@ export function App() {
   const [unlockedPrivateFolders, setUnlockedPrivateFolders] = useState<Record<string, boolean>>({});
   const [pendingPrivateFolderId, setPendingPrivateFolderId] = useState<string | null>(null);
   const [availableUpdate, setAvailableUpdate] = useState<AvailableUpdate | null>(null);
-  const [nearbyMatch, setNearbyMatch] = useState<NearbyStoreMatch | null>(null);
-  const [dismissedNearbyCardId, setDismissedNearbyCardId] = useState<string | null>(null);
+  const [nearbyMatches, setNearbyMatches] = useState<NearbyStoreMatch[]>([]);
+  const [dismissedNearbyIds, setDismissedNearbyIds] = useState<string[]>([]);
 
   const backgroundTimestampRef = useRef<number | null>(null);
   const lastStoreDetectRef = useRef<number>(0);
@@ -384,11 +384,11 @@ export function App() {
     return map;
   }, [folders]);
 
-  // Détection non bloquante du magasin en 3 branches (Local hors-ligne -> OSM Overpass -> Apprentissage au clic)
+  // Détection non bloquante jusqu'à 3 magasins en 3 branches (Local hors-ligne -> OSM Overpass -> Apprentissage au clic)
   const runStoreDetection = useCallback(async () => {
     if (loading || appLocked || settings.autoDetectStore === false) {
       if (settings.autoDetectStore === false) {
-        setNearbyMatch(null);
+        setNearbyMatches([]);
       }
       return;
     }
@@ -402,20 +402,20 @@ export function App() {
     });
 
     if (unlockedCards.length === 0) {
-      setNearbyMatch(null);
+      setNearbyMatches([]);
       return;
     }
 
     lastStoreDetectRef.current = Date.now();
-    const match = await LocationService.detectNearbyStore(unlockedCards);
-    setNearbyMatch(match);
+    const matches = await LocationService.detectNearbyStores(unlockedCards, 3);
+    setNearbyMatches(matches);
   }, [loading, appLocked, settings.autoDetectStore, cards, folderMap, unlockedPrivateFolders]);
 
   useEffect(() => {
     let cancelled = false;
     if (loading || appLocked || settings.autoDetectStore === false) {
       if (settings.autoDetectStore === false) {
-        setNearbyMatch(null);
+        setNearbyMatches([]);
       }
       return;
     }
@@ -429,14 +429,14 @@ export function App() {
     });
 
     if (unlockedCards.length === 0) {
-      setNearbyMatch(null);
+      setNearbyMatches([]);
       return;
     }
 
     lastStoreDetectRef.current = Date.now();
-    LocationService.detectNearbyStore(unlockedCards).then((match) => {
+    LocationService.detectNearbyStores(unlockedCards, 3).then((matches) => {
       if (!cancelled) {
-        setNearbyMatch(match);
+        setNearbyMatches(matches);
       }
     });
 
@@ -495,6 +495,11 @@ export function App() {
     [folderMap, settings, unlockedPrivateFolders, canLockDevice]
   );
 
+  const activeNearbyMatches = useMemo(
+    () => nearbyMatches.filter((m) => !dismissedNearbyIds.includes(m.card.id)),
+    [nearbyMatches, dismissedNearbyIds]
+  );
+
   const visibleCards = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
 
@@ -542,17 +547,15 @@ export function App() {
             return (a.customName || a.brandName).localeCompare(b.customName || b.brandName, 'fr');
           });
 
-    // Remonte la carte du magasin détecté en position #1 dans la grille principale
-    if (
-      activeFilter === 'all' &&
-      !q &&
-      nearbyMatch &&
-      nearbyMatch.card.id !== dismissedNearbyCardId
-    ) {
-      const idx = ordered.findIndex((c) => c.id === nearbyMatch.card.id);
-      if (idx > 0) {
-        const [detectedCard] = ordered.splice(idx, 1);
-        ordered.unshift(detectedCard);
+    // Remonte les cartes des magasins détectés en tête de grille (dans l'ordre de proximité)
+    if (activeFilter === 'all' && !q && activeNearbyMatches.length > 0) {
+      for (let i = activeNearbyMatches.length - 1; i >= 0; i--) {
+        const matchId = activeNearbyMatches[i].card.id;
+        const idx = ordered.findIndex((c) => c.id === matchId);
+        if (idx > 0) {
+          const [detectedCard] = ordered.splice(idx, 1);
+          ordered.unshift(detectedCard);
+        }
       }
     }
 
@@ -564,8 +567,7 @@ export function App() {
     searchQuery,
     unlockedPrivateFolders,
     settings.sortMode,
-    nearbyMatch,
-    dismissedNearbyCardId,
+    activeNearbyMatches,
   ]);
 
   const recentCards = useMemo(() => {
@@ -624,16 +626,19 @@ export function App() {
       await HapticService.tap(settings.hapticIntensity);
       let targetCard = card;
 
-      // Branche 3 : apprentissage local automatique au clic sur « Ouvrir » ou la carte #1 si source OSM
-      if (nearbyMatch && nearbyMatch.source === 'osm' && nearbyMatch.card.id === card.id) {
-        const learned = LocationService.addLocationToCard(card, nearbyMatch.coords, 150);
+      // Branche 3 : apprentissage local automatique au clic sur « Ouvrir » ou sur la carte si source OSM
+      const osmMatch = nearbyMatches.find(
+        (m) => m.source === 'osm' && m.card.id === card.id
+      );
+      if (osmMatch) {
+        const learned = LocationService.addLocationToCard(card, osmMatch.coords, 150);
         await StorageService.saveCard(learned);
         targetCard = learned;
         setCards((prev) => prev.map((c) => (c.id === learned.id ? learned : c)));
-        setNearbyMatch((prev) =>
-          prev && prev.card.id === card.id
-            ? { ...prev, card: learned, source: 'local' }
-            : prev
+        setNearbyMatches((prev) =>
+          prev.map((m) =>
+            m.card.id === card.id ? { ...m, card: learned, source: 'local' } : m
+          )
         );
       }
 
@@ -645,7 +650,7 @@ export function App() {
         setCheckoutCard(targetCard);
       }
     },
-    [settings.hapticIntensity, nearbyMatch]
+    [settings.hapticIntensity, nearbyMatches]
   );
 
   const handleCloseCheckout = useCallback(() => {
@@ -969,48 +974,136 @@ export function App() {
         {!selectionMode &&
           !searchQuery.trim() &&
           activeFilter === 'all' &&
-          nearbyMatch &&
-          nearbyMatch.card.id !== dismissedNearbyCardId && (
-            <div className="p-3.5 rounded-[22px] surface-card hc-surface border border-blue-500/30 dark:border-blue-400/25 flex items-center justify-between gap-3 shadow-sm">
-              <div className="flex items-center gap-3 min-w-0">
-                <BrandLogo
-                  brandName={nearbyMatch.card.brandName}
-                  domain={nearbyMatch.card.domain}
-                  size="sm"
-                />
-                <div className="min-w-0">
-                  <div className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-blue-600 dark:text-blue-400">
-                    <MapPin className="w-3.5 h-3.5 shrink-0" strokeWidth={2.2} />
-                    <span className="truncate">
-                      À environ {nearbyMatch.distanceMeters} m
-                      {nearbyMatch.shopLabel ? ` · ${nearbyMatch.shopLabel}` : ''}
-                    </span>
-                  </div>
-                  <p className="text-sm font-extrabold text-zinc-900 dark:text-white truncate mt-0.5">
-                    Vous êtes chez {nearbyMatch.card.customName || nearbyMatch.card.brandName}
-                  </p>
-                </div>
-              </div>
+          activeNearbyMatches.length > 0 && (() => {
+            const primary = activeNearbyMatches[0];
+            const secondary = activeNearbyMatches.slice(1);
+            const primaryName = primary.card.customName || primary.card.brandName;
+            return (
+              <div className="space-y-2.5">
+                {/* Carte détectée #1 aux couleurs exactes de sa carte, sur 2 lignes complètes */}
+                <div
+                  className="relative overflow-hidden rounded-[24px] p-4 text-white card-grain card-rim space-y-3"
+                  style={{
+                    background: `linear-gradient(135deg, ${primary.card.primaryColor} 0%, ${primary.card.secondaryColor} 100%)`,
+                    boxShadow: `0 14px 28px -12px ${primary.card.primaryColor}80`,
+                  }}
+                >
+                  <div className="relative z-10 flex items-start justify-between gap-3">
+                    <div className="flex items-start gap-3 min-w-0 flex-1">
+                      <BrandLogo
+                        brandName={primary.card.brandName}
+                        domain={primary.card.domain}
+                        size="md"
+                      />
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-center gap-1.5 text-xs font-semibold text-white/85">
+                          <MapPin className="w-3.5 h-3.5 shrink-0" strokeWidth={2.2} />
+                          <span>
+                            {primary.distanceMeters <= 15
+                              ? `Sur place · ${primary.distanceMeters} m`
+                              : `À environ ${primary.distanceMeters} m`}
+                          </span>
+                        </div>
+                        <p className="text-base font-extrabold leading-snug text-white mt-0.5 break-words">
+                          Vous êtes chez {primaryName}
+                        </p>
+                      </div>
+                    </div>
 
-              <div className="flex items-center gap-1.5 shrink-0">
-                <button
-                  type="button"
-                  onClick={() => handleOpenCardCheckout(nearbyMatch.card)}
-                  className={`px-3.5 py-2 rounded-xl text-xs font-bold shadow-sm active:scale-95 transition-transform ${accent.primaryBtn}`}
-                >
-                  Ouvrir
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setDismissedNearbyCardId(nearbyMatch.card.id)}
-                  className="w-8 h-8 rounded-full flex items-center justify-center text-zinc-400 hover:text-zinc-600 dark:hover:text-zinc-200"
-                  aria-label="Masquer la suggestion de magasin"
-                >
-                  <X className="w-4 h-4" strokeWidth={2} />
-                </button>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setDismissedNearbyIds((prev) =>
+                          prev.includes(primary.card.id) ? prev : [...prev, primary.card.id]
+                        )
+                      }
+                      className="w-8 h-8 rounded-full bg-black/20 hover:bg-black/30 flex items-center justify-center text-white/85 shrink-0"
+                      aria-label="Masquer ce magasin"
+                    >
+                      <X className="w-4 h-4" strokeWidth={2} />
+                    </button>
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() => handleOpenCardCheckout(primary.card)}
+                    className="relative z-10 w-full py-2.5 px-4 rounded-2xl bg-white/95 hover:bg-white text-zinc-900 font-extrabold text-sm shadow-sm active:scale-[0.98] transition-transform"
+                  >
+                    Ouvrir {primaryName}
+                  </button>
+                </div>
+
+                {/* Autres magasins à proximité (jusqu'à 3 au total), chacun dans la couleur de sa carte */}
+                {secondary.length > 0 && (
+                  <div className="space-y-2">
+                    <p className="px-1 text-[11px] font-bold uppercase tracking-wider text-zinc-500 dark:text-zinc-400 hc-muted">
+                      Autres magasins à proximité
+                    </p>
+                    <div className="space-y-2">
+                      {secondary.map((match) => {
+                        const matchName = match.card.customName || match.card.brandName;
+                        return (
+                          <div
+                            key={`nearby-${match.card.id}`}
+                            role="button"
+                            tabIndex={0}
+                            onClick={() => handleOpenCardCheckout(match.card)}
+                            onKeyDown={(e) => {
+                              if (e.key === 'Enter' || e.key === ' ') {
+                                e.preventDefault();
+                                handleOpenCardCheckout(match.card);
+                              }
+                            }}
+                            className="relative overflow-hidden rounded-[20px] p-3.5 text-white card-grain card-rim flex items-center justify-between gap-3 cursor-pointer active:scale-[0.99] transition-transform"
+                            style={{
+                              background: `linear-gradient(135deg, ${match.card.primaryColor} 0%, ${match.card.secondaryColor} 100%)`,
+                              boxShadow: `0 10px 20px -12px ${match.card.primaryColor}80`,
+                            }}
+                          >
+                            <div className="relative z-10 flex items-center gap-3 min-w-0 flex-1">
+                              <BrandLogo
+                                brandName={match.card.brandName}
+                                domain={match.card.domain}
+                                size="sm"
+                              />
+                              <div className="min-w-0 flex-1">
+                                <p className="text-[11px] font-semibold text-white/85 flex items-center gap-1">
+                                  <MapPin className="w-3 h-3 shrink-0" strokeWidth={2.2} />
+                                  <span>À environ {match.distanceMeters} m</span>
+                                </p>
+                                <p className="text-sm font-extrabold text-white leading-snug break-words">
+                                  {matchName}
+                                </p>
+                              </div>
+                            </div>
+
+                            <div className="relative z-10 flex items-center gap-1.5 shrink-0">
+                              <span className="px-3.5 py-2 rounded-xl bg-white/95 text-zinc-900 text-xs font-extrabold shadow-xs">
+                                Ouvrir
+                              </span>
+                              <button
+                                type="button"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  setDismissedNearbyIds((prev) =>
+                                    prev.includes(match.card.id) ? prev : [...prev, match.card.id]
+                                  );
+                                }}
+                                className="w-7 h-7 rounded-full bg-black/20 hover:bg-black/30 flex items-center justify-center text-white/85"
+                                aria-label={`Masquer ${matchName}`}
+                              >
+                                <X className="w-3.5 h-3.5" strokeWidth={2} />
+                              </button>
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
               </div>
-            </div>
-          )}
+            );
+          })()}
 
         {!selectionMode && !searchQuery.trim() && activeFilter === 'all' && (
           <ChristmasGiftBanner
