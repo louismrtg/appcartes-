@@ -1,9 +1,9 @@
 {
-  "version": "2.6.4",
-  "tagName": "v2.6.4",
+  "version": "2.6.5",
+  "tagName": "v2.6.5",
   "nativeVersion": 4,
-  "notes": "Bannière de proximité aux couleurs exactes de la carte sur 2 lignes complètes et choix multi-magasins (jusqu'à 3 enseignes simultanées).",
-  "apkUrl": "https://github.com/louismrtg/appcartes-/releases/download/v2.6.4/app-release.apk",
-  "otaBundleUrl": "https://github.com/louismrtg/appcartes-/releases/download/v2.6.4/web-bundle.zip",
-  "releaseUrl": "https://github.com/louismrtg/appcartes-/releases/tag/v2.6.4"
+  "notes": "Ajout d'un sous-menu « Lieux mémorisés » dans les réglages avancés pour consulter, supprimer ou purger les positions locales.",
+  "apkUrl": "https://github.com/louismrtg/appcartes-/releases/download/v2.6.5/app-release.apk",
+  "otaBundleUrl": "https://github.com/louismrtg/appcartes-/releases/download/v2.6.5/web-bundle.zip",
+  "releaseUrl": "https://github.com/louismrtg/appcartes-/releases/tag/v2.6.5"
 }

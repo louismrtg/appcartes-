@@ -23,6 +23,7 @@ import {
   Smartphone,
   Star,
   Sun,
+  Trash2,
   Type,
   Upload,
   User,
@@ -83,6 +84,8 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   const [locationPerm, setLocationPerm] = useState<'granted' | 'prompt' | 'denied'>('prompt');
   const [showPinSetup, setShowPinSetup] = useState(false);
   const [advancedOpen, setAdvancedOpen] = useState(false);
+  const [locationsPanelOpen, setLocationsPanelOpen] = useState(false);
+  const [confirmPurgeLocations, setConfirmPurgeLocations] = useState(false);
   const [autoBackupInfo, setAutoBackupInfo] = useState<{
     updatedAt: number;
     cardsCount: number;
@@ -190,6 +193,14 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
     cards.find((c) => c.isPinnedWidget)?.id ||
     cards.find((c) => c.isFavorite)?.id ||
     cards[0]?.id;
+
+  const cardsWithLocations = cards.filter(
+    (c) => Array.isArray(c.locations) && c.locations.length > 0
+  );
+  const totalSavedLocations = cardsWithLocations.reduce(
+    (sum, c) => sum + (c.locations?.length || 0),
+    0
+  );
 
   return (
     <motion.div
@@ -823,6 +834,113 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                         >
                           Autoriser la localisation pour le démarrage
                         </button>
+                      )}
+
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setConfirmPurgeLocations(false);
+                          setLocationsPanelOpen((v) => !v);
+                        }}
+                        aria-expanded={locationsPanelOpen}
+                        className="w-full py-2.5 px-3 rounded-xl bg-[#F3F1EC] dark:bg-[#111113] border border-zinc-200/80 dark:border-zinc-800 flex items-center justify-between text-xs font-bold text-zinc-700 dark:text-zinc-200 active:scale-[0.99] transition-transform"
+                      >
+                        <span>Lieux mémorisés ({totalSavedLocations})</span>
+                        <ChevronDown
+                          className={`w-4 h-4 text-zinc-400 transition-transform duration-200 ${
+                            locationsPanelOpen ? 'rotate-180' : ''
+                          }`}
+                          strokeWidth={2}
+                        />
+                      </button>
+
+                      {locationsPanelOpen && (
+                        <div className="p-3 rounded-2xl bg-[#F3F1EC] dark:bg-[#111113] border border-zinc-200/70 dark:border-zinc-800 space-y-2.5">
+                          {totalSavedLocations === 0 ? (
+                            <p className="text-xs text-zinc-500 dark:text-zinc-400">
+                              Aucun lieu enregistré sur cet appareil.
+                            </p>
+                          ) : (
+                            <>
+                              <div className="space-y-2 max-h-56 overflow-y-auto pr-0.5">
+                                {cardsWithLocations.map((card) =>
+                                  card.locations!.map((loc, idx) => (
+                                    <div
+                                      key={`${card.id}-loc-${idx}`}
+                                      className="p-2 rounded-xl bg-white dark:bg-[#1B1C20] border border-zinc-200/70 dark:border-zinc-800 flex items-center justify-between gap-2"
+                                    >
+                                      <div className="flex items-center gap-2.5 min-w-0">
+                                        <BrandLogo
+                                          brandName={card.brandName}
+                                          domain={card.domain}
+                                          size="sm"
+                                        />
+                                        <div className="min-w-0">
+                                          <p className="text-xs font-bold text-zinc-900 dark:text-white truncate">
+                                            {card.customName || card.brandName}
+                                          </p>
+                                          <p className="text-[11px] text-zinc-500 dark:text-zinc-400 truncate">
+                                            {loc.label ? `${loc.label} · ` : ''}
+                                            {loc.lat.toFixed(4)}, {loc.lng.toFixed(4)}
+                                          </p>
+                                        </div>
+                                      </div>
+
+                                      <button
+                                        type="button"
+                                        onClick={async () => {
+                                          await StorageService.removeCardLocation(card.id, idx);
+                                          await onDataImported();
+                                          StorageService.getAutoBackupInfo().then(setAutoBackupInfo);
+                                          showToast('Position supprimée.');
+                                        }}
+                                        className="w-8 h-8 rounded-lg bg-rose-500/10 hover:bg-rose-500/20 text-rose-600 dark:text-rose-400 flex items-center justify-center shrink-0"
+                                        aria-label={`Supprimer ce lieu pour ${card.customName || card.brandName}`}
+                                      >
+                                        <Trash2 className="w-3.5 h-3.5" strokeWidth={2} />
+                                      </button>
+                                    </div>
+                                  ))
+                                )}
+                              </div>
+
+                              {!confirmPurgeLocations ? (
+                                <button
+                                  type="button"
+                                  onClick={() => setConfirmPurgeLocations(true)}
+                                  className="w-full py-2.5 px-3 rounded-xl bg-rose-500/12 hover:bg-rose-500/20 text-rose-600 dark:text-rose-400 text-xs font-bold flex items-center justify-center gap-1.5 transition-colors"
+                                >
+                                  <Trash2 className="w-3.5 h-3.5" strokeWidth={2} />
+                                  Purger toutes les localisations
+                                </button>
+                              ) : (
+                                <div className="flex gap-2">
+                                  <button
+                                    type="button"
+                                    onClick={() => setConfirmPurgeLocations(false)}
+                                    className="flex-1 py-2.5 px-3 rounded-xl bg-white dark:bg-[#1B1C20] border border-zinc-200 dark:border-zinc-800 text-xs font-semibold text-zinc-700 dark:text-zinc-200"
+                                  >
+                                    Annuler
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={async () => {
+                                      await StorageService.clearAllCardLocations();
+                                      await onDataImported();
+                                      StorageService.getAutoBackupInfo().then(setAutoBackupInfo);
+                                      setConfirmPurgeLocations(false);
+                                      setLocationsPanelOpen(false);
+                                      showToast('Toutes les localisations ont été effacées.');
+                                    }}
+                                    className="flex-1 py-2.5 px-3 rounded-xl bg-rose-600 text-white text-xs font-bold"
+                                  >
+                                    Confirmer la purge ({totalSavedLocations})
+                                  </button>
+                                </div>
+                              )}
+                            </>
+                          )}
+                        </div>
                       )}
                     </div>
 

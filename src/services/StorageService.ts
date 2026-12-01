@@ -377,6 +377,40 @@ class StorageServiceImpl {
     return updated;
   }
 
+  async removeCardLocation(cardId: string, locationIndex: number): Promise<void> {
+    const card = await db.cards.get(cardId);
+    if (!card || !Array.isArray(card.locations)) return;
+    const nextLocations = card.locations.filter((_, idx) => idx !== locationIndex);
+    await db.cards.put({
+      ...card,
+      locations: nextLocations.length > 0 ? nextLocations : undefined,
+      updatedAt: Date.now(),
+    });
+    this.syncAutoBackupMirror().catch(() => {});
+  }
+
+  async clearAllCardLocations(): Promise<number> {
+    let removedCount = 0;
+    await db.transaction('rw', db.cards, async () => {
+      const allCards = await db.cards.toArray();
+      const now = Date.now();
+      const targets = allCards.filter((c) => Array.isArray(c.locations) && c.locations.length > 0);
+      if (targets.length === 0) return;
+      removedCount = targets.reduce((sum, c) => sum + (c.locations?.length || 0), 0);
+      await db.cards.bulkPut(
+        targets.map((c) => ({
+          ...c,
+          locations: undefined,
+          updatedAt: now,
+        }))
+      );
+    });
+    if (removedCount > 0) {
+      this.syncAutoBackupMirror().catch(() => {});
+    }
+    return removedCount;
+  }
+
   async getFolders(): Promise<CardFolder[]> {
     const list = await db.folders.toArray();
     return list.sort((a, b) => a.order - b.order);
