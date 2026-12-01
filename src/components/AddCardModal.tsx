@@ -25,7 +25,11 @@ import {
   getCardFolderIds,
 } from '../types';
 import { BARCODE_FORMAT_LABELS, BarcodeService } from '../services/BarcodeService';
-import { LogoCacheService, OnlineBrandSuggestion } from '../services/LogoCacheService';
+import {
+  LogoCacheService,
+  OnlineBrandSuggestion,
+  looksLikeDomain,
+} from '../services/LogoCacheService';
 import { LocationService, haversineDistanceMeters } from '../services/LocationService';
 import { BrandLogo } from './BrandLogo';
 import { BarcodeRenderer } from './BarcodeRenderer';
@@ -235,15 +239,34 @@ export const AddCardModal: React.FC<AddCardModalProps> = ({
 
   const handleCreateCustomBrand = () => {
     const label = brandQuery.trim() || 'Autre enseigne';
+    const directDomain = looksLikeDomain(label);
+    const matchedOnline = onlineResults.find((item) => {
+      const nItem = item.name.trim().toLowerCase();
+      const nLabel = label.toLowerCase();
+      return nItem === nLabel || nItem.startsWith(nLabel) || nLabel.startsWith(nItem);
+    });
+    const initialDomain = directDomain || matchedOnline?.domain || '';
+
     setBrandId('custom');
     setBrandName(label);
-    setDomain('');
+    setDomain(initialDomain);
     setCustomName(label);
     setBarcodeFormat('CODE_128');
     setPrimaryColor('#1E293B');
     setSecondaryColor('#0F172A');
     setCaptureError(null);
     setStep(2);
+
+    if (!initialDomain && label !== 'Autre enseigne') {
+      LogoCacheService.resolveDomainFromBrandName(label).then((found) => {
+        if (found) {
+          setDomain((prev) => prev || found);
+          LogoCacheService.cacheLogo(found);
+        }
+      });
+    } else if (initialDomain) {
+      LogoCacheService.cacheLogo(initialDomain);
+    }
   };
 
   const handleGalleryFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -743,39 +766,42 @@ export const AddCardModal: React.FC<AddCardModalProps> = ({
 
             <div className="p-4 rounded-2xl surface-card space-y-3">
               {brandId === 'custom' && (
-                <>
-                  <div>
-                    <label className="block text-xs font-semibold text-zinc-500 dark:text-zinc-400 mb-1">
-                      Nom de l’enseigne
-                    </label>
-                    <input
-                      type="text"
-                      required
-                      value={brandName}
-                      onChange={(e) => setBrandName(e.target.value)}
-                      className="w-full px-3.5 py-2.5 rounded-xl bg-[#F3F1EC] dark:bg-[#111113] border border-zinc-200 dark:border-zinc-800 text-sm font-semibold text-zinc-900 dark:text-zinc-50"
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-xs font-semibold text-zinc-500 dark:text-zinc-400 mb-1">
-                      Site web pour le logo (optionnel)
-                    </label>
-                    <input
-                      type="text"
-                      value={domain}
-                      onChange={(e) =>
-                        setDomain(
-                          e.target.value
-                            .replace(/^https?:\/\//i, '')
-                            .split('/')[0]
-                            .trim()
-                        )
-                      }
-                      placeholder="Ex: boulangerie-dupont.fr"
-                      className="w-full px-3.5 py-2.5 rounded-xl bg-[#F3F1EC] dark:bg-[#111113] border border-zinc-200 dark:border-zinc-800 text-sm text-zinc-900 dark:text-zinc-50"
-                    />
-                  </div>
-                </>
+                <div>
+                  <label className="block text-xs font-semibold text-zinc-500 dark:text-zinc-400 mb-1">
+                    Nom de l’enseigne
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    value={brandName}
+                    onChange={(e) => setBrandName(e.target.value)}
+                    className="w-full px-3.5 py-2.5 rounded-xl bg-[#F3F1EC] dark:bg-[#111113] border border-zinc-200 dark:border-zinc-800 text-sm font-semibold text-zinc-900 dark:text-zinc-50"
+                  />
+                </div>
+              )}
+
+              {(brandId === 'custom' ||
+                (Boolean(editingCard) && !findBrandById(brandId)?.localLogo)) && (
+                <div>
+                  <label className="block text-xs font-semibold text-zinc-500 dark:text-zinc-400 mb-1">
+                    Site web (pour le logo)
+                  </label>
+                  <input
+                    type="text"
+                    value={domain}
+                    onChange={(e) =>
+                      setDomain(
+                        e.target.value
+                          .replace(/^https?:\/\//i, '')
+                          .split('/')[0]
+                          .trim()
+                          .toLowerCase()
+                      )
+                    }
+                    placeholder="ex. enseigne.fr"
+                    className="w-full px-3.5 py-2.5 rounded-xl bg-[#F3F1EC] dark:bg-[#111113] border border-zinc-200 dark:border-zinc-800 text-sm text-zinc-900 dark:text-zinc-50"
+                  />
+                </div>
               )}
 
               <div>

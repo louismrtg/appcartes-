@@ -1,9 +1,9 @@
 {
-  "version": "2.6.6",
-  "tagName": "v2.6.6",
+  "version": "2.6.7",
+  "tagName": "v2.6.7",
   "nativeVersion": 4,
-  "notes": "Fusion des sous-enseignes à carte unique avec aliases pour la détection GPS OpenStreetMap, et 90 logos HD locaux dans public/logos/ avec repli en ligne préservé.",
-  "apkUrl": "https://github.com/louismrtg/appcartes-/releases/download/v2.6.6/app-release.apk",
-  "otaBundleUrl": "https://github.com/louismrtg/appcartes-/releases/download/v2.6.6/web-bundle.zip",
-  "releaseUrl": "https://github.com/louismrtg/appcartes-/releases/tag/v2.6.6"
+  "notes": "Couverture complète des 165 enseignes avec logos embarqués et repli en ligne renforcé (Brandfetch, Google 256 px, icon.horse, DuckDuckGo) + résolution automatique pour les cartes personnalisées.",
+  "apkUrl": "https://github.com/louismrtg/appcartes-/releases/download/v2.6.7/app-release.apk",
+  "otaBundleUrl": "https://github.com/louismrtg/appcartes-/releases/download/v2.6.7/web-bundle.zip",
+  "releaseUrl": "https://github.com/louismrtg/appcartes-/releases/tag/v2.6.7"
 }

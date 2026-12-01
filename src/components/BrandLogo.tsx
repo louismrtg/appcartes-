@@ -33,24 +33,51 @@ export const BrandLogo: React.FC<BrandLogoProps> = ({
     [brandName, cleanDomain, brandId]
   );
 
+  const [autoDomain, setAutoDomain] = useState('');
+  const effectiveDomain = cleanDomain || autoDomain;
+
   const candidates = useMemo(
-    () => LogoCacheService.getDirectLogoUrls(cleanDomain, preferredUrl),
-    [cleanDomain, preferredUrl]
+    () => LogoCacheService.getDirectLogoUrls(effectiveDomain, preferredUrl),
+    [effectiveDomain, preferredUrl]
   );
 
   const [localFailed, setLocalFailed] = useState(false);
   const [cachedDataUrl, setCachedDataUrl] = useState<string | null>(null);
   const [candidateIndex, setCandidateIndex] = useState(0);
+  const [lowResFallbackUrl, setLowResFallbackUrl] = useState<string | null>(null);
   const [allFailed, setAllFailed] = useState(false);
 
   useEffect(() => {
     setLocalFailed(false);
   }, [localLogoUrl, cleanDomain, brandName]);
 
+  // Résolution automatique du domaine si une carte personnalisée n'a pas de site renseigné
+  useEffect(() => {
+    let active = true;
+    setAutoDomain('');
+
+    if (localLogoUrl || cleanDomain || brandName.trim().length < 2) {
+      return () => {
+        active = false;
+      };
+    }
+
+    LogoCacheService.resolveDomainFromBrandName(brandName).then((resolved) => {
+      if (active && resolved) {
+        setAutoDomain(resolved);
+      }
+    });
+
+    return () => {
+      active = false;
+    };
+  }, [localLogoUrl, cleanDomain, brandName]);
+
   useEffect(() => {
     let active = true;
     setCachedDataUrl(null);
     setCandidateIndex(0);
+    setLowResFallbackUrl(null);
     setAllFailed(false);
 
     if (localLogoUrl && !localFailed) {
@@ -59,37 +86,40 @@ export const BrandLogo: React.FC<BrandLogoProps> = ({
       };
     }
 
-    if (!cleanDomain) {
+    if (!effectiveDomain && !preferredUrl) {
       setAllFailed(true);
       return () => {
         active = false;
       };
     }
 
-    LogoCacheService.getCachedLogo(cleanDomain).then((cached) => {
-      if (!active) return;
-      if (cached) {
-        setCachedDataUrl(cached);
-        return;
-      }
-      if (cacheLocally) {
-        LogoCacheService.cacheLogo(cleanDomain, preferredUrl).then((stored) => {
-          if (active && stored) {
-            setCachedDataUrl(stored);
-          }
-        });
-      }
-    });
+    if (effectiveDomain) {
+      LogoCacheService.getCachedLogo(effectiveDomain).then((cached) => {
+        if (!active) return;
+        if (cached) {
+          setCachedDataUrl(cached);
+          return;
+        }
+        if (cacheLocally) {
+          LogoCacheService.cacheLogo(effectiveDomain, preferredUrl).then((stored) => {
+            if (active && stored) {
+              setCachedDataUrl(stored);
+            }
+          });
+        }
+      });
+    }
 
     return () => {
       active = false;
     };
-  }, [localLogoUrl, localFailed, cleanDomain, preferredUrl, cacheLocally]);
+  }, [localLogoUrl, localFailed, effectiveDomain, preferredUrl, cacheLocally]);
 
   const activeSrc =
     localLogoUrl && !localFailed
       ? localLogoUrl
-      : cachedDataUrl || (!allFailed ? candidates[candidateIndex] : null);
+      : cachedDataUrl ||
+        (!allFailed ? candidates[candidateIndex] : lowResFallbackUrl);
 
   const initials = useMemo(() => {
     const words = brandName.trim().split(/\s+/).filter(Boolean);
@@ -108,6 +138,21 @@ export const BrandLogo: React.FC<BrandLogoProps> = ({
           alt={brandName}
           loading={localLogoUrl && !localFailed ? 'eager' : 'lazy'}
           decoding="async"
+          onLoad={(e) => {
+            if (localLogoUrl && !localFailed) return;
+            if (cachedDataUrl || allFailed) return;
+            const currentUrl = candidates[candidateIndex] || '';
+            const isGoogleS2 = currentUrl.includes('google.com/s2/favicons');
+            if (
+              isGoogleS2 &&
+              e.currentTarget.naturalWidth <= 16 &&
+              e.currentTarget.naturalHeight <= 16 &&
+              candidateIndex + 1 < candidates.length
+            ) {
+              setLowResFallbackUrl((prev) => prev || currentUrl);
+              setCandidateIndex((i) => i + 1);
+            }
+          }}
           onError={() => {
             if (localLogoUrl && !localFailed) {
               setLocalFailed(true);

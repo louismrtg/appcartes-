@@ -8,6 +8,36 @@ export interface OnlineBrandSuggestion {
 
 const MEMORY_CACHE = new Map<string, string>();
 const INFLIGHT_CACHE = new Map<string, Promise<string | null>>();
+const DOMAIN_LOOKUP_CACHE = new Map<string, string | null>();
+const DOMAIN_INFLIGHT_CACHE = new Map<string, Promise<string | null>>();
+
+const DOMAIN_REGEX = /^[a-z0-9-]+(?:\.[a-z0-9-]+)+$/i;
+
+function normalizeDomainInput(raw: string): string {
+  return raw
+    .trim()
+    .toLowerCase()
+    .replace(/^https?:\/\//, '')
+    .replace(/\/.*$/, '')
+    .replace(/^www\./, '');
+}
+
+function normalizeLabel(raw: string): string {
+  return raw
+    .trim()
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[^a-z0-9]+/g, ' ')
+    .trim();
+}
+
+export function looksLikeDomain(raw: string): string | null {
+  const cleaned = normalizeDomainInput(raw);
+  if (!cleaned || /\s/.test(cleaned)) return null;
+  if (DOMAIN_REGEX.test(cleaned)) return cleaned;
+  return null;
+}
 
 function blobToDataUrl(blob: Blob): Promise<string> {
   return new Promise((resolve, reject) => {
@@ -31,18 +61,20 @@ function isUsablePreferredUrl(url?: string | null): url is string {
 
 class LogoCacheServiceImpl {
   getDirectLogoUrls(domain: string, preferredUrl?: string | null): string[] {
-    const cleanDomain = domain.trim().toLowerCase();
+    const cleanDomain = normalizeDomainInput(domain);
     const urls: string[] = [];
     if (isUsablePreferredUrl(preferredUrl)) urls.push(preferredUrl);
     if (cleanDomain) {
       urls.push(`https://www.google.com/s2/favicons?domain=${cleanDomain}&sz=256`);
       urls.push(`https://icon.horse/icon/${cleanDomain}`);
+      urls.push(`https://icons.duckduckgo.com/ip3/${cleanDomain}.ico`);
+      urls.push(`https://${cleanDomain}/favicon.ico`);
     }
     return Array.from(new Set(urls));
   }
 
   async getCachedLogo(domain: string): Promise<string | null> {
-    const key = domain.trim().toLowerCase();
+    const key = normalizeDomainInput(domain);
     if (!key) return null;
     if (MEMORY_CACHE.has(key)) {
       return MEMORY_CACHE.get(key) || null;
@@ -60,7 +92,7 @@ class LogoCacheServiceImpl {
   }
 
   async cacheLogo(domain: string, explicitUrl?: string | null): Promise<string | null> {
-    const key = domain.trim().toLowerCase();
+    const key = normalizeDomainInput(domain);
     if (!key) return null;
 
     const existing = await this.getCachedLogo(key);
@@ -117,6 +149,19 @@ class LogoCacheServiceImpl {
     const trimmed = query.trim();
     if (trimmed.length < 2) return [];
 
+    const directDomain = looksLikeDomain(trimmed);
+    const results: OnlineBrandSuggestion[] = [];
+    const seenDomains = new Set<string>();
+
+    if (directDomain) {
+      seenDomains.add(directDomain);
+      results.push({
+        name: directDomain,
+        domain: directDomain,
+        logoUrl: `https://www.google.com/s2/favicons?domain=${directDomain}&sz=256`,
+      });
+    }
+
     try {
       const controller = new AbortController();
       const timer = setTimeout(() => controller.abort(), 3500);
@@ -126,29 +171,100 @@ class LogoCacheServiceImpl {
       );
       clearTimeout(timer);
 
-      if (!response.ok) return [];
+      if (!response.ok) return results;
       const raw = (await response.json()) as Array<{
         name?: string;
         domain?: string;
         logo?: string | null;
       }>;
 
-      if (!Array.isArray(raw)) return [];
-      return raw
-        .filter((item) => item.name && item.domain)
-        .slice(0, 8)
-        .map((item) => {
-          const cleanDomain = item.domain!.trim().toLowerCase();
-          return {
-            name: item.name!.trim(),
-            domain: cleanDomain,
-            logoUrl: isUsablePreferredUrl(item.logo)
-              ? item.logo
-              : `https://www.google.com/s2/favicons?domain=${cleanDomain}&sz=256`,
-          };
+      if (!Array.isArray(raw)) return results;
+      for (const item of raw.slice(0, 8)) {
+        if (!item.name || !item.domain) continue;
+        const cleanDomain = normalizeDomainInput(item.domain);
+        if (!cleanDomain || seenDomains.has(cleanDomain)) continue;
+        seenDomains.add(cleanDomain);
+        results.push({
+          name: item.name.trim(),
+          domain: cleanDomain,
+          logoUrl: isUsablePreferredUrl(item.logo)
+            ? item.logo
+            : `https://www.google.com/s2/favicons?domain=${cleanDomain}&sz=256`,
         });
+      }
     } catch {
-      return [];
+      // Hors-ligne ou délai dépassé
+    }
+
+    return results.slice(0, 8);
+  }
+
+  async resolveDomainFromBrandName(brandName: string): Promise<string | null> {
+    const direct = looksLikeDomain(brandName);
+    if (direct) return direct;
+
+    const normQuery = normalizeLabel(brandName);
+    if (normQuery.length < 2) return null;
+
+    if (DOMAIN_LOOKUP_CACHE.has(normQuery)) {
+      return DOMAIN_LOOKUP_CACHE.get(normQuery) ?? null;
+    }
+    if (DOMAIN_INFLIGHT_CACHE.has(normQuery)) {
+      return DOMAIN_INFLIGHT_CACHE.get(normQuery) ?? null;
+    }
+
+    const task = (async () => {
+      try {
+        if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+          DOMAIN_LOOKUP_CACHE.set(normQuery, null);
+          return null;
+        }
+        const controller = new AbortController();
+        const timer = setTimeout(() => controller.abort(), 2500);
+        const response = await fetch(
+          `https://autocomplete.clearbit.com/v1/companies/suggest?query=${encodeURIComponent(brandName.trim())}`,
+          { signal: controller.signal }
+        );
+        clearTimeout(timer);
+
+        if (!response.ok) {
+          DOMAIN_LOOKUP_CACHE.set(normQuery, null);
+          return null;
+        }
+
+        const raw = (await response.json()) as Array<{
+          name?: string;
+          domain?: string;
+        }>;
+        if (!Array.isArray(raw) || raw.length === 0) {
+          DOMAIN_LOOKUP_CACHE.set(normQuery, null);
+          return null;
+        }
+
+        const matched = raw.find((item) => {
+          if (!item.name || !item.domain) return false;
+          const normItem = normalizeLabel(item.name);
+          return (
+            normItem === normQuery ||
+            normItem.startsWith(normQuery) ||
+            normQuery.startsWith(normItem)
+          );
+        });
+
+        const resolved = matched?.domain ? normalizeDomainInput(matched.domain) : null;
+        DOMAIN_LOOKUP_CACHE.set(normQuery, resolved);
+        return resolved;
+      } catch {
+        DOMAIN_LOOKUP_CACHE.set(normQuery, null);
+        return null;
+      }
+    })();
+
+    DOMAIN_INFLIGHT_CACHE.set(normQuery, task);
+    try {
+      return await task;
+    } finally {
+      DOMAIN_INFLIGHT_CACHE.delete(normQuery);
     }
   }
 }
