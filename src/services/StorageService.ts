@@ -27,6 +27,8 @@ interface AutoBackupMirror {
     pinLength: 4 | 6;
     pinHash: string | null;
     pinSalt: string | null;
+    recoveryCodeHash?: string | null;
+    recoveryCodeSalt?: string | null;
   };
 }
 
@@ -37,6 +39,11 @@ function stripBase64FromCard(card: LoyaltyCard): LoyaltyCard {
   }
   if (cleaned.notes && cleaned.notes.includes('data:image/')) {
     cleaned.notes = cleaned.notes.replace(/data:image\/[^\s]+/g, '').trim() || undefined;
+  }
+  if (Array.isArray(cleaned.locations)) {
+    cleaned.locations = cleaned.locations
+      .filter((loc) => Number.isFinite(loc.lat) && Number.isFinite(loc.lng))
+      .map((loc) => ({ lat: loc.lat, lng: loc.lng }));
   }
   return cleaned;
 }
@@ -65,6 +72,8 @@ export const DEFAULT_SETTINGS: AppSettings = {
   pinLength: 4,
   pinHash: null,
   pinSalt: null,
+  recoveryCodeHash: null,
+  recoveryCodeSalt: null,
 };
 
 export const DEFAULT_FOLDERS: CardFolder[] = [
@@ -184,6 +193,10 @@ class StorageServiceImpl {
               pinLength: mirror.security.pinLength || settings.pinLength,
               pinHash: settings.pinHash ?? mirror.security.pinHash ?? null,
               pinSalt: settings.pinSalt ?? mirror.security.pinSalt ?? null,
+              recoveryCodeHash:
+                settings.recoveryCodeHash ?? mirror.security.recoveryCodeHash ?? null,
+              recoveryCodeSalt:
+                settings.recoveryCodeSalt ?? mirror.security.recoveryCodeSalt ?? null,
             };
             settings = nextSettings;
             await Preferences.set({
@@ -228,6 +241,8 @@ class StorageServiceImpl {
         pinLength: settings.pinLength,
         pinHash: settings.pinHash,
         pinSalt: settings.pinSalt,
+        recoveryCodeHash: settings.recoveryCodeHash,
+        recoveryCodeSalt: settings.recoveryCodeSalt,
       },
     };
 

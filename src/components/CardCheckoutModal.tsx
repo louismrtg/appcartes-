@@ -8,6 +8,7 @@ import {
   CreditCard,
   Eye,
   EyeOff,
+  MapPin,
   Maximize2,
   Minimize2,
   MoreVertical,
@@ -24,6 +25,7 @@ import { BrightnessService } from '../services/BrightnessService';
 import { OrientationService } from '../services/OrientationService';
 import { HapticService } from '../services/HapticService';
 import { WalletService } from '../services/WalletService';
+import { LocationService } from '../services/LocationService';
 import { BrandLogo } from './BrandLogo';
 import { BarcodeRenderer } from './BarcodeRenderer';
 
@@ -472,6 +474,29 @@ export const CardCheckoutModal: React.FC<CardCheckoutModalProps> = ({
                   >
                     <Share2 className="w-4 h-4 text-zinc-300" strokeWidth={2} />
                     <span>Partager</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      setActionsMenuOpen(false);
+                      setWalletNotice('Localisation du magasin en cours...');
+                      const res = await LocationService.captureCurrentLocation();
+                      if (!res.ok) {
+                        setWalletNotice(res.message);
+                        setTimeout(() => setWalletNotice(null), 3500);
+                        return;
+                      }
+                      const updated = LocationService.addLocationToCard(card, res.coords);
+                      await onQuickSave(updated);
+                      await HapticService.success(settings.hapticIntensity);
+                      setWalletNotice('Magasin mémorisé pour la détection automatique.');
+                      setTimeout(() => setWalletNotice(null), 3500);
+                    }}
+                    className="w-full px-4 py-3 flex items-center gap-3 text-sm font-semibold hover:bg-white/10 transition-colors"
+                  >
+                    <MapPin className="w-4 h-4 text-sky-400" strokeWidth={2} />
+                    <span>Mémoriser ce magasin ici</span>
                   </button>
 
                   <button

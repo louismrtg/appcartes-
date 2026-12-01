@@ -1,4 +1,4 @@
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
   ArrowDown,
@@ -70,6 +70,13 @@ export const NavigationDrawer: React.FC<NavigationDrawerProps> = ({
   const touchCloseStartRef = useRef<{ x: number; y: number } | null>(null);
   const accent = getAccent(accentColor);
 
+  useEffect(() => {
+    if (!isOpen) {
+      setEditingFolder(null);
+      setIsManageMode(false);
+    }
+  }, [isOpen]);
+
   const isSelected = (filter: DrawerFilter) => {
     if (typeof filter === 'string' && typeof activeFilter === 'string') {
       return filter === activeFilter;
@@ -130,39 +137,36 @@ export const NavigationDrawer: React.FC<NavigationDrawerProps> = ({
   };
 
   return (
-    <AnimatePresence>
-      {isOpen && (
-        <div className="fixed inset-0 z-50 flex">
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            transition={{ duration: 0.2 }}
-            onClick={onClose}
-            className="fixed inset-0 bg-black/50 backdrop-blur-sm"
-          />
+    <div
+      aria-hidden={!isOpen}
+      className={`fixed inset-0 z-50 flex ${isOpen ? 'pointer-events-auto' : 'pointer-events-none'}`}
+    >
+      <div
+        onClick={onClose}
+        className={`fixed inset-0 bg-black/55 transition-opacity duration-200 ease-out ${
+          isOpen ? 'opacity-100 pointer-events-auto' : 'opacity-0 pointer-events-none'
+        }`}
+      />
 
-          <motion.aside
-            initial={{ x: '-100%' }}
-            animate={{ x: 0 }}
-            exit={{ x: '-100%' }}
-            transition={{ type: 'spring', damping: 30, stiffness: 320 }}
-            onTouchStart={(e) => {
-              if (e.touches.length === 1) {
-                touchCloseStartRef.current = { x: e.touches[0].clientX, y: e.touches[0].clientY };
-              }
-            }}
-            onTouchEnd={(e) => {
-              if (!touchCloseStartRef.current || e.changedTouches.length !== 1) return;
-              const dx = e.changedTouches[0].clientX - touchCloseStartRef.current.x;
-              const dy = Math.abs(e.changedTouches[0].clientY - touchCloseStartRef.current.y);
-              touchCloseStartRef.current = null;
-              if (dx < -75 && Math.abs(dx) > dy * 1.6) {
-                onClose();
-              }
-            }}
-            className="relative z-10 w-[85%] max-w-[336px] h-full bg-[#F8F6F2] dark:bg-[#16171B] rounded-r-[28px] shadow-2xl flex flex-col border-r border-zinc-200/80 dark:border-zinc-800/80 safe-top safe-bottom overflow-hidden"
-          >
+      <aside
+        onTouchStart={(e) => {
+          if (e.touches.length === 1) {
+            touchCloseStartRef.current = { x: e.touches[0].clientX, y: e.touches[0].clientY };
+          }
+        }}
+        onTouchEnd={(e) => {
+          if (!touchCloseStartRef.current || e.changedTouches.length !== 1) return;
+          const dx = e.changedTouches[0].clientX - touchCloseStartRef.current.x;
+          const dy = Math.abs(e.changedTouches[0].clientY - touchCloseStartRef.current.y);
+          touchCloseStartRef.current = null;
+          if (dx < -75 && Math.abs(dx) > dy * 1.6) {
+            onClose();
+          }
+        }}
+        className={`relative z-10 w-[85%] max-w-[336px] h-full bg-[#F8F6F2] dark:bg-[#16171B] rounded-r-[28px] shadow-2xl flex flex-col border-r border-zinc-200/80 dark:border-zinc-800/80 safe-top safe-bottom overflow-hidden transform transition-transform duration-200 ease-out will-change-transform ${
+          isOpen ? 'translate-x-0 pointer-events-auto' : 'translate-x-[-100%] pointer-events-none'
+        }`}
+      >
             {/* En-tête */}
             <div className="px-5 pt-4 pb-4 border-b border-zinc-200/70 dark:border-zinc-800/80 flex items-center justify-between">
               <div className="flex items-center gap-3">
@@ -505,9 +509,7 @@ export const NavigationDrawer: React.FC<NavigationDrawerProps> = ({
                 </motion.div>
               )}
             </AnimatePresence>
-          </motion.aside>
-        </div>
-      )}
-    </AnimatePresence>
+      </aside>
+    </div>
   );
 };

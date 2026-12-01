@@ -11,6 +11,7 @@ import {
   FolderPlus,
   LayoutGrid,
   List,
+  MapPin,
   Menu,
   Plus,
   Rows3,
@@ -35,15 +36,14 @@ import { BiometricService } from './services/BiometricService';
 import { BrightnessService } from './services/BrightnessService';
 import { OrientationService } from './services/OrientationService';
 import { AvailableUpdate, UpdateService } from './services/UpdateService';
+import { LocationService } from './services/LocationService';
 import { getAccent } from './utils/accentTheme';
 import { LoyaltyCardItem } from './components/LoyaltyCardItem';
 import { BrandLogo } from './components/BrandLogo';
 import { FolderIcon } from './components/FolderIcon';
 import { ChristmasGiftBanner } from './components/ChristmasGiftBanner';
+import { NavigationDrawer } from './components/NavigationDrawer';
 
-const NavigationDrawer = lazy(() =>
-  import('./components/NavigationDrawer').then((m) => ({ default: m.NavigationDrawer }))
-);
 const CardCheckoutModal = lazy(() =>
   import('./components/CardCheckoutModal').then((m) => ({ default: m.CardCheckoutModal }))
 );
@@ -117,6 +117,11 @@ export function App() {
   const [unlockedPrivateFolders, setUnlockedPrivateFolders] = useState<Record<string, boolean>>({});
   const [pendingPrivateFolderId, setPendingPrivateFolderId] = useState<string | null>(null);
   const [availableUpdate, setAvailableUpdate] = useState<AvailableUpdate | null>(null);
+  const [nearbyMatch, setNearbyMatch] = useState<{
+    card: LoyaltyCard;
+    distanceMeters: number;
+  } | null>(null);
+  const [dismissedNearbyCardId, setDismissedNearbyCardId] = useState<string | null>(null);
 
   const backgroundTimestampRef = useRef<number | null>(null);
   const addModalBackRef = useRef<(() => boolean) | null>(null);
@@ -380,6 +385,35 @@ export function App() {
     });
     return map;
   }, [folders]);
+
+  // Détection non bloquante du magasin le plus proche (< 250 m) à l'ouverture
+  useEffect(() => {
+    if (loading || appLocked) return;
+    const candidateCards = cards.filter((card) => {
+      if (!card.locations || card.locations.length === 0) return false;
+      const hasLockedPrivate = getCardFolderIds(card).some((fid) => {
+        const folder = folderMap[fid];
+        return folder?.isPrivate && !unlockedPrivateFolders[folder.id];
+      });
+      return !hasLockedPrivate;
+    });
+
+    if (candidateCards.length === 0) {
+      setNearbyMatch(null);
+      return;
+    }
+
+    let cancelled = false;
+    LocationService.getCurrentPositionQuiet().then((pos) => {
+      if (cancelled || !pos) return;
+      const match = LocationService.findNearestCard(candidateCards, pos, 250);
+      setNearbyMatch(match);
+    });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [loading, appLocked, cards, folderMap, unlockedPrivateFolders]);
 
   const cardCountsByFolder = useMemo(() => {
     const counts: Record<string, number> = {};
@@ -850,6 +884,49 @@ export function App() {
 
       {/* Portefeuille */}
       <main className="relative z-10 flex-1 max-w-3xl w-full mx-auto px-5 pt-2 pb-32 space-y-5">
+        {!selectionMode &&
+          !searchQuery.trim() &&
+          activeFilter === 'all' &&
+          nearbyMatch &&
+          nearbyMatch.card.id !== dismissedNearbyCardId && (
+            <div className="p-3.5 rounded-[22px] surface-card hc-surface border border-blue-500/30 dark:border-blue-400/25 flex items-center justify-between gap-3 shadow-sm">
+              <div className="flex items-center gap-3 min-w-0">
+                <BrandLogo
+                  brandName={nearbyMatch.card.brandName}
+                  domain={nearbyMatch.card.domain}
+                  size="sm"
+                />
+                <div className="min-w-0">
+                  <div className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-blue-600 dark:text-blue-400">
+                    <MapPin className="w-3.5 h-3.5 shrink-0" strokeWidth={2.2} />
+                    <span>Magasin détecté · {nearbyMatch.distanceMeters} m</span>
+                  </div>
+                  <p className="text-sm font-extrabold text-zinc-900 dark:text-white truncate mt-0.5">
+                    Vous êtes chez {nearbyMatch.card.customName || nearbyMatch.card.brandName}
+                  </p>
+                </div>
+              </div>
+
+              <div className="flex items-center gap-1.5 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => handleOpenCardCheckout(nearbyMatch.card)}
+                  className={`px-3.5 py-2 rounded-xl text-xs font-bold shadow-sm active:scale-95 transition-transform ${accent.primaryBtn}`}
+                >
+                  Ouvrir
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setDismissedNearbyCardId(nearbyMatch.card.id)}
+                  className="w-8 h-8 rounded-full flex items-center justify-center text-zinc-400 hover:text-zinc-600 dark:hover:text-zinc-200"
+                  aria-label="Masquer la suggestion de magasin"
+                >
+                  <X className="w-4 h-4" strokeWidth={2} />
+                </button>
+              </div>
+            </div>
+          )}
+
         {!selectionMode && !searchQuery.trim() && activeFilter === 'all' && (
           <ChristmasGiftBanner
             accentColor={settings.accentColor}
@@ -1148,25 +1225,23 @@ export function App() {
         </div>
       </div>
 
-      {/* Tiroir de navigation gauche */}
-      <Suspense fallback={null}>
-        <NavigationDrawer
-          isOpen={drawerOpen}
-          onClose={() => setDrawerOpen(false)}
-          folders={folders}
-          activeFilter={activeFilter}
-          onSelectFilter={handleSelectFilter}
-          totalCardsCount={cards.length}
-          favoritesCount={favoritesCount}
-          accentColor={settings.accentColor}
-          userName={settings.userName}
-          cardCountsByFolder={cardCountsByFolder}
-          onSaveFolder={handleSaveFolder}
-          onReorderFolders={handleReorderFolders}
-          onDeleteFolder={handleDeleteFolder}
-          onOpenSettings={() => setSettingsModalOpen(true)}
-        />
-      </Suspense>
+      {/* Tiroir de navigation gauche (toujours monté pour ouverture instantanée) */}
+      <NavigationDrawer
+        isOpen={drawerOpen}
+        onClose={() => setDrawerOpen(false)}
+        folders={folders}
+        activeFilter={activeFilter}
+        onSelectFilter={handleSelectFilter}
+        totalCardsCount={cards.length}
+        favoritesCount={favoritesCount}
+        accentColor={settings.accentColor}
+        userName={settings.userName}
+        cardCountsByFolder={cardCountsByFolder}
+        onSaveFolder={handleSaveFolder}
+        onReorderFolders={handleReorderFolders}
+        onDeleteFolder={handleDeleteFolder}
+        onOpenSettings={() => setSettingsModalOpen(true)}
+      />
 
       {/* Mode Caisse */}
       <Suspense fallback={null}>
@@ -1268,6 +1343,17 @@ export function App() {
             <SecurityLockModal
               mode="unlock-app"
               settings={settings}
+              onPinConfigured={async (hash, salt, length, recoveryHash, recoverySalt) => {
+                await handleUpdateSettings({
+                  ...settings,
+                  pinHash: hash,
+                  pinSalt: salt,
+                  pinLength: length,
+                  recoveryCodeHash: recoveryHash,
+                  recoveryCodeSalt: recoverySalt,
+                  lockOnStartup: true,
+                });
+              }}
               onUnlock={() => setAppLocked(false)}
             />
           )}
@@ -1282,6 +1368,17 @@ export function App() {
               mode="unlock-private"
               settings={settings}
               onCancel={() => setPendingPrivateFolderId(null)}
+              onPinConfigured={async (hash, salt, length, recoveryHash, recoverySalt) => {
+                await handleUpdateSettings({
+                  ...settings,
+                  pinHash: hash,
+                  pinSalt: salt,
+                  pinLength: length,
+                  recoveryCodeHash: recoveryHash,
+                  recoveryCodeSalt: recoverySalt,
+                  lockOnStartup: true,
+                });
+              }}
               onUnlock={() => {
                 setUnlockedPrivateFolders((prev) => ({
                   ...prev,

@@ -175,6 +175,41 @@ class BiometricServiceImpl {
     return computed === expectedHash;
   }
 
+  generateRecoveryCode(): string {
+    const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+    const randomBytes = new Uint8Array(8);
+    if (typeof crypto !== 'undefined' && typeof crypto.getRandomValues === 'function') {
+      crypto.getRandomValues(randomBytes);
+    } else {
+      for (let i = 0; i < randomBytes.length; i++) {
+        randomBytes[i] = Math.floor(Math.random() * 256);
+      }
+    }
+    let raw = '';
+    for (let i = 0; i < 8; i++) {
+      raw += alphabet[randomBytes[i] % alphabet.length];
+    }
+    return `${raw.slice(0, 4)}-${raw.slice(4, 8)}`;
+  }
+
+  normalizeRecoveryCode(raw: string): string {
+    return raw.replace(/[^a-zA-Z0-9]/g, '').toUpperCase();
+  }
+
+  async hashRecoveryCode(code: string): Promise<{ hash: string; salt: string }> {
+    return this.hashPin(this.normalizeRecoveryCode(code));
+  }
+
+  async verifyRecoveryCode(
+    input: string,
+    expectedHash: string | null,
+    salt: string | null
+  ): Promise<boolean> {
+    const normalized = this.normalizeRecoveryCode(input);
+    if (normalized.length < 8) return false;
+    return this.verifyPin(normalized, expectedHash, salt);
+  }
+
   private async computeSha256(value: string): Promise<string> {
     if (typeof crypto !== 'undefined' && crypto.subtle) {
       try {

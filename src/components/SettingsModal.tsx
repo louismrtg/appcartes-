@@ -451,29 +451,41 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 </div>
               </div>
 
-              <div className="p-4 flex flex-wrap gap-2">
-                <button
-                  type="button"
-                  onClick={() => setShowPinSetup(true)}
-                  className={`flex-1 py-3 px-3 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 shadow-sm active:scale-[0.98] transition-transform ${accent.primaryBtn}`}
-                >
-                  <KeyRound className="w-3.5 h-3.5" strokeWidth={2} />
-                  {settings.pinHash ? 'Modifier le code PIN' : 'Définir un code PIN (4 ou 6 chiffres)'}
-                </button>
-                {settings.pinHash && (
+              <div className="p-4 space-y-2.5">
+                <div className="flex flex-wrap gap-2">
                   <button
                     type="button"
-                    onClick={() =>
-                      onUpdateSettings({
-                        ...settings,
-                        pinHash: null,
-                        pinSalt: null,
-                      })
-                    }
-                    className="py-3 px-3.5 rounded-xl bg-rose-50 dark:bg-rose-950/35 text-rose-600 dark:text-rose-400 text-xs font-bold"
+                    onClick={() => setShowPinSetup(true)}
+                    className={`flex-1 py-3 px-3 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 shadow-sm active:scale-[0.98] transition-transform ${accent.primaryBtn}`}
                   >
-                    Retirer
+                    <KeyRound className="w-3.5 h-3.5" strokeWidth={2} />
+                    {settings.pinHash ? 'Modifier le code PIN' : 'Définir un code PIN (4 ou 6 chiffres)'}
                   </button>
+                  {settings.pinHash && (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        onUpdateSettings({
+                          ...settings,
+                          pinHash: null,
+                          pinSalt: null,
+                          recoveryCodeHash: null,
+                          recoveryCodeSalt: null,
+                        })
+                      }
+                      className="py-3 px-3.5 rounded-xl bg-rose-50 dark:bg-rose-950/35 text-rose-600 dark:text-rose-400 text-xs font-bold"
+                    >
+                      Retirer
+                    </button>
+                  )}
+                </div>
+
+                {settings.pinHash && (
+                  <p className="text-[11px] font-medium text-zinc-500 dark:text-zinc-400">
+                    {settings.recoveryCodeHash
+                      ? 'Code de secours à 8 caractères configuré (anti-oubli actif).'
+                      : 'Modifiez votre code PIN pour générer un code de secours à 8 caractères.'}
+                  </p>
                 )}
               </div>
             </div>
@@ -938,15 +950,17 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
             mode="setup-pin"
             settings={settings}
             onCancel={() => setShowPinSetup(false)}
-            onPinConfigured={async (hash, salt, length) => {
+            onPinConfigured={async (hash, salt, length, recoveryHash, recoverySalt) => {
               await onUpdateSettings({
                 ...settings,
                 pinHash: hash,
                 pinSalt: salt,
                 pinLength: length,
+                recoveryCodeHash: recoveryHash,
+                recoveryCodeSalt: recoverySalt,
                 lockOnStartup: true,
               });
-              showToast('Code PIN enregistré.');
+              showToast('Code PIN et code de secours enregistrés.');
             }}
             onUnlock={() => setShowPinSetup(false)}
           />

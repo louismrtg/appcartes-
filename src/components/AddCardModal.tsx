@@ -8,6 +8,7 @@ import {
   Image as ImageIcon,
   Keyboard,
   Loader2,
+  MapPin,
   Plus,
   Search,
   Smartphone,
@@ -18,12 +19,14 @@ import { FRENCH_BRANDS, findBrandById } from '../data/frenchBrands';
 import {
   BarcodeFormat,
   CardFolder,
+  CardLocation,
   FrenchBrand,
   LoyaltyCard,
   getCardFolderIds,
 } from '../types';
 import { BARCODE_FORMAT_LABELS, BarcodeService } from '../services/BarcodeService';
 import { LogoCacheService, OnlineBrandSuggestion } from '../services/LogoCacheService';
+import { LocationService, haversineDistanceMeters } from '../services/LocationService';
 import { BrandLogo } from './BrandLogo';
 import { BarcodeRenderer } from './BarcodeRenderer';
 import { CameraScannerModal } from './CameraScannerModal';
@@ -98,6 +101,9 @@ export const AddCardModal: React.FC<AddCardModalProps> = ({
   const [notes, setNotes] = useState(editingCard?.notes || '');
   const [balance, setBalance] = useState(editingCard?.balance || '');
   const [expiryDate, setExpiryDate] = useState(editingCard?.expiryDate || '');
+  const [locations, setLocations] = useState<CardLocation[]>(editingCard?.locations || []);
+  const [locating, setLocating] = useState(false);
+  const [locationFeedback, setLocationFeedback] = useState<string | null>(null);
   const [isFavorite, setIsFavorite] = useState(editingCard?.isFavorite || false);
   const [isPinnedWidget, setIsPinnedWidget] = useState(editingCard?.isPinnedWidget || false);
   const [primaryColor, setPrimaryColor] = useState(editingCard?.primaryColor || '#1E293B');
@@ -304,6 +310,7 @@ export const AddCardModal: React.FC<AddCardModalProps> = ({
         notes: notes.trim() || undefined,
         balance: balance.trim() || undefined,
         expiryDate: expiryDate.trim() || undefined,
+        locations: locations.length > 0 ? locations : undefined,
         isFavorite,
         isPinnedWidget,
         widgetOrder: editingCard?.widgetOrder ?? (isPinnedWidget ? 10 : 99),
@@ -899,6 +906,71 @@ export const AddCardModal: React.FC<AddCardModalProps> = ({
                     className="w-full px-3 py-2.5 rounded-xl bg-[#F3F1EC] dark:bg-[#111113] border border-zinc-200 dark:border-zinc-800 text-sm text-zinc-900 dark:text-zinc-50"
                   />
                 </div>
+              </div>
+
+              <div className="pt-1 space-y-2">
+                <div className="flex items-center justify-between gap-2">
+                  <button
+                    type="button"
+                    disabled={locating}
+                    onClick={async () => {
+                      setLocating(true);
+                      setLocationFeedback(null);
+                      try {
+                        const res = await LocationService.captureCurrentLocation();
+                        if (!res.ok) {
+                          setLocationFeedback(res.message);
+                          return;
+                        }
+                        const rounded: CardLocation = {
+                          lat: Number(res.coords.lat.toFixed(6)),
+                          lng: Number(res.coords.lng.toFixed(6)),
+                        };
+                        setLocations((prev) => {
+                          if (prev.some((loc) => haversineDistanceMeters(loc, rounded) < 50)) {
+                            return prev;
+                          }
+                          return [...prev, rounded];
+                        });
+                        setLocationFeedback('Position du magasin mémorisée.');
+                      } finally {
+                        setLocating(false);
+                      }
+                    }}
+                    className="inline-flex items-center gap-2 px-3.5 py-2.5 rounded-xl bg-[#F3F1EC] dark:bg-[#111113] border border-zinc-200 dark:border-zinc-800 text-xs font-bold text-zinc-800 dark:text-zinc-100 active:scale-95 transition-transform disabled:opacity-50"
+                  >
+                    {locating ? (
+                      <Loader2 className="w-3.5 h-3.5 animate-spin text-blue-600" strokeWidth={2} />
+                    ) : (
+                      <MapPin className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" strokeWidth={2} />
+                    )}
+                    Mémoriser ce magasin ici
+                  </button>
+
+                  {locations.length > 0 && (
+                    <div className="flex items-center gap-2">
+                      <span className="text-[11px] font-semibold text-emerald-600 dark:text-emerald-400">
+                        {locations.length} {locations.length > 1 ? 'adresses' : 'adresse'}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setLocations([]);
+                          setLocationFeedback(null);
+                        }}
+                        className="text-[11px] font-semibold text-rose-600 dark:text-rose-400 hover:underline"
+                      >
+                        Effacer
+                      </button>
+                    </div>
+                  )}
+                </div>
+
+                {locationFeedback && (
+                  <p className="text-[11px] font-medium text-zinc-500 dark:text-zinc-400">
+                    {locationFeedback}
+                  </p>
+                )}
               </div>
             </div>
 
