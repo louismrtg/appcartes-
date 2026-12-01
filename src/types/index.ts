@@ -1,4 +1,4 @@
-export const APP_VERSION = '2.6.1';
+export const APP_VERSION = '2.6.2';
 export const NATIVE_SHELL_VERSION = 4;
 export const GITHUB_REPO = 'louismrtg/appcartes-';
 

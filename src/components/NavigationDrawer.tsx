@@ -270,19 +270,26 @@ export const NavigationDrawer: React.FC<NavigationDrawerProps> = ({
                   </div>
                 </div>
 
-                <div className="space-y-1.5">
+                <div className="space-y-2">
                   {folders.map((folder, index) => {
                     const active = isSelected({ type: 'folder', folderId: folder.id });
                     const count = cardCountsByFolder[folder.id] || 0;
                     return (
-                      <div key={folder.id} className="flex items-center gap-1">
+                      <div
+                        key={folder.id}
+                        className={
+                          isManageMode
+                            ? 'rounded-2xl surface-card p-2 space-y-2'
+                            : 'flex items-center'
+                        }
+                      >
                         <button
                           onClick={() =>
                             isManageMode
                               ? setEditingFolder({ ...folder })
                               : handleSelect({ type: 'folder', folderId: folder.id })
                           }
-                          className={`flex-1 flex items-center justify-between px-3 py-2.5 rounded-2xl text-left text-sm font-semibold transition-all active:scale-[0.99] ${
+                          className={`w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-left text-sm font-semibold transition-all active:scale-[0.99] ${
                             active
                               ? `${accent.primaryBtn} shadow-sm`
                               : 'text-zinc-800 dark:text-zinc-200 hover:bg-white/80 dark:hover:bg-zinc-800/70'
@@ -306,41 +313,49 @@ export const NavigationDrawer: React.FC<NavigationDrawerProps> = ({
                         </button>
 
                         {isManageMode && (
-                          <div className="flex items-center gap-0.5 shrink-0">
+                          <div
+                            className={`grid gap-1.5 ${
+                              folders.length > 1 ? 'grid-cols-4' : 'grid-cols-3'
+                            }`}
+                          >
                             <button
                               type="button"
                               disabled={index === 0}
                               onClick={() => handleMoveFolder(index, 'up')}
-                              className="w-7 h-8 rounded-xl surface-card text-zinc-600 dark:text-zinc-300 flex items-center justify-center disabled:opacity-30"
+                              className="h-9 rounded-xl bg-[#F3F1EC] dark:bg-[#111113] text-zinc-700 dark:text-zinc-200 flex items-center justify-center gap-1 text-[11px] font-semibold disabled:opacity-30 active:scale-95 transition-transform"
                               aria-label="Monter le dossier"
                             >
                               <ArrowUp className="w-3.5 h-3.5" strokeWidth={2} />
+                              <span>Monter</span>
                             </button>
                             <button
                               type="button"
                               disabled={index === folders.length - 1}
                               onClick={() => handleMoveFolder(index, 'down')}
-                              className="w-7 h-8 rounded-xl surface-card text-zinc-600 dark:text-zinc-300 flex items-center justify-center disabled:opacity-30"
+                              className="h-9 rounded-xl bg-[#F3F1EC] dark:bg-[#111113] text-zinc-700 dark:text-zinc-200 flex items-center justify-center gap-1 text-[11px] font-semibold disabled:opacity-30 active:scale-95 transition-transform"
                               aria-label="Descendre le dossier"
                             >
                               <ArrowDown className="w-3.5 h-3.5" strokeWidth={2} />
+                              <span>Desc.</span>
                             </button>
                             <button
                               type="button"
                               onClick={() => setEditingFolder({ ...folder })}
-                              className="w-7 h-8 rounded-xl surface-card text-zinc-600 dark:text-zinc-300 flex items-center justify-center"
-                              aria-label="Renommer"
+                              className="h-9 rounded-xl bg-[#F3F1EC] dark:bg-[#111113] text-zinc-700 dark:text-zinc-200 flex items-center justify-center gap-1 text-[11px] font-semibold active:scale-95 transition-transform"
+                              aria-label="Modifier"
                             >
                               <Pencil className="w-3.5 h-3.5" strokeWidth={2} />
+                              <span>Éditer</span>
                             </button>
                             {folders.length > 1 && (
                               <button
                                 type="button"
                                 onClick={() => onDeleteFolder(folder.id)}
-                                className="w-7 h-8 rounded-xl bg-rose-500/12 text-rose-600 dark:text-rose-400 flex items-center justify-center"
+                                className="h-9 rounded-xl bg-rose-500/12 text-rose-600 dark:text-rose-400 flex items-center justify-center gap-1 text-[11px] font-semibold active:scale-95 transition-transform"
                                 aria-label="Supprimer"
                               >
                                 <Trash2 className="w-3.5 h-3.5" strokeWidth={2} />
+                                <span>Suppr.</span>
                               </button>
                             )}
                           </div>

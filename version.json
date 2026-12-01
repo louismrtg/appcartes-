@@ -1,9 +1,9 @@
 {
-  "version": "2.6.1",
-  "tagName": "v2.6.1",
+  "version": "2.6.2",
+  "tagName": "v2.6.2",
   "nativeVersion": 4,
-  "notes": "Correction de la vérification directe des mises à jour sans limite API GitHub, menu instantané, détection magasin par géolocalisation et code de secours PIN.",
-  "apkUrl": "https://github.com/louismrtg/appcartes-/releases/download/v2.6.1/app-release.apk",
-  "otaBundleUrl": "https://github.com/louismrtg/appcartes-/releases/download/v2.6.1/web-bundle.zip",
-  "releaseUrl": "https://github.com/louismrtg/appcartes-/releases/tag/v2.6.1"
+  "notes": "Correction de l'affichage Organiser dans le menu latéral et menu d'options compact non coupé en mode caisse.",
+  "apkUrl": "https://github.com/louismrtg/appcartes-/releases/download/v2.6.2/app-release.apk",
+  "otaBundleUrl": "https://github.com/louismrtg/appcartes-/releases/download/v2.6.2/web-bundle.zip",
+  "releaseUrl": "https://github.com/louismrtg/appcartes-/releases/tag/v2.6.2"
 }

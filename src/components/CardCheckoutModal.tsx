@@ -1,7 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
-import { Capacitor } from '@capacitor/core';
-import { Share } from '@capacitor/share';
 import {
   Check,
   Copy,
@@ -14,7 +12,6 @@ import {
   MoreVertical,
   Pencil,
   RotateCw,
-  Share2,
   Star,
   Trash2,
   Wallet,
@@ -188,36 +185,6 @@ export const CardCheckoutModal: React.FC<CardCheckoutModalProps> = ({
     } catch {
       // Non bloquant
     }
-  };
-
-  const handleShareCard = async () => {
-    await HapticService.tap(settings.hapticIntensity);
-    const title = card.customName || card.brandName;
-    const text = `Carte ${title} (${card.brandName}) : ${card.barcodeValue}`;
-
-    if (Capacitor.isNativePlatform()) {
-      try {
-        await Share.share({
-          title,
-          text,
-          dialogTitle: `Partager ${title}`,
-        });
-        return;
-      } catch {
-        // Fallback clipboard
-      }
-    }
-
-    if (typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
-      try {
-        await navigator.share({ title, text });
-        return;
-      } catch {
-        // Fallback clipboard
-      }
-    }
-
-    await handleCopyNumber();
   };
 
   const handleSaveQuickBalance = async (e: React.FormEvent) => {
@@ -429,53 +396,8 @@ export const CardCheckoutModal: React.FC<CardCheckoutModalProps> = ({
                   animate={{ opacity: 1, y: 0, scale: 1 }}
                   exit={{ opacity: 0, y: 10, scale: 0.96 }}
                   transition={{ duration: 0.14 }}
-                  className="absolute right-3 sm:right-6 bottom-16 z-30 w-60 rounded-2xl bg-[#18191E]/95 backdrop-blur-xl text-white border border-white/15 shadow-2xl overflow-hidden divide-y divide-white/10"
+                  className="absolute right-3 sm:right-6 bottom-16 z-30 w-[min(92vw,320px)] max-h-[calc(100dvh-5.5rem)] overflow-y-auto rounded-2xl bg-[#18191E]/95 backdrop-blur-xl text-white border border-white/15 shadow-2xl p-2 space-y-1.5"
                 >
-                  <button
-                    type="button"
-                    onClick={async () => {
-                      await onToggleFavorite(card);
-                      setActionsMenuOpen(false);
-                    }}
-                    className="w-full px-4 py-3 flex items-center justify-between text-sm font-semibold hover:bg-white/10 transition-colors"
-                  >
-                    <span className="flex items-center gap-3">
-                      <Star
-                        strokeWidth={2}
-                        className={`w-4 h-4 ${card.isFavorite ? 'fill-amber-300 text-amber-300' : 'text-zinc-300'}`}
-                      />
-                      {card.isFavorite ? 'Retirer des favoris' : 'Mettre en favori'}
-                    </span>
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={async () => {
-                      await handleCopyNumber();
-                      setTimeout(() => setActionsMenuOpen(false), 450);
-                    }}
-                    className="w-full px-4 py-3 flex items-center gap-3 text-sm font-semibold hover:bg-white/10 transition-colors"
-                  >
-                    {copied ? (
-                      <Check className="w-4 h-4 text-emerald-400" strokeWidth={2.2} />
-                    ) : (
-                      <Copy className="w-4 h-4 text-zinc-300" strokeWidth={2} />
-                    )}
-                    <span>{copied ? 'Numéro copié' : 'Copier le numéro'}</span>
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={async () => {
-                      setActionsMenuOpen(false);
-                      await handleShareCard();
-                    }}
-                    className="w-full px-4 py-3 flex items-center gap-3 text-sm font-semibold hover:bg-white/10 transition-colors"
-                  >
-                    <Share2 className="w-4 h-4 text-zinc-300" strokeWidth={2} />
-                    <span>Partager</span>
-                  </button>
-
                   <button
                     type="button"
                     onClick={async () => {
@@ -493,50 +415,83 @@ export const CardCheckoutModal: React.FC<CardCheckoutModalProps> = ({
                       setWalletNotice('Magasin mémorisé pour la détection automatique.');
                       setTimeout(() => setWalletNotice(null), 3500);
                     }}
-                    className="w-full px-4 py-3 flex items-center gap-3 text-sm font-semibold hover:bg-white/10 transition-colors"
+                    className="w-full px-3.5 py-2.5 rounded-xl bg-white/10 hover:bg-white/15 flex items-center gap-2.5 text-xs font-bold transition-colors"
                   >
-                    <MapPin className="w-4 h-4 text-sky-400" strokeWidth={2} />
+                    <MapPin className="w-4 h-4 text-sky-400 shrink-0" strokeWidth={2} />
                     <span>Mémoriser ce magasin ici</span>
                   </button>
 
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setActionsMenuOpen(false);
-                      BrightnessService.restore();
-                      OrientationService.restorePortrait(keepAppLandscapeRef.current);
-                      onEdit(card);
-                    }}
-                    className="w-full px-4 py-3 flex items-center gap-3 text-sm font-semibold hover:bg-white/10 transition-colors"
-                  >
-                    <Pencil className="w-4 h-4 text-zinc-300" strokeWidth={2} />
-                    <span>Modifier la carte</span>
-                  </button>
-
-                  {!confirmDelete ? (
-                    <button
-                      type="button"
-                      onClick={() => setConfirmDelete(true)}
-                      className="w-full px-4 py-3 flex items-center gap-3 text-sm font-semibold text-rose-400 hover:bg-rose-500/15 transition-colors"
-                    >
-                      <Trash2 className="w-4 h-4" strokeWidth={2} />
-                      <span>Supprimer la carte</span>
-                    </button>
-                  ) : (
+                  <div className="grid grid-cols-2 gap-1.5">
                     <button
                       type="button"
                       onClick={async () => {
+                        await onToggleFavorite(card);
                         setActionsMenuOpen(false);
-                        await BrightnessService.restore();
-                        await OrientationService.restorePortrait(keepAppLandscapeRef.current);
-                        await onDelete(card.id);
                       }}
-                      className="w-full px-4 py-3 flex items-center gap-3 text-sm font-bold bg-rose-600 text-white"
+                      className="px-3 py-2.5 rounded-xl bg-white/5 hover:bg-white/15 flex items-center gap-2 text-xs font-semibold transition-colors"
                     >
-                      <Check className="w-4 h-4" strokeWidth={2.2} />
-                      <span>Confirmer la suppression</span>
+                      <Star
+                        strokeWidth={2}
+                        className={`w-4 h-4 shrink-0 ${card.isFavorite ? 'fill-amber-300 text-amber-300' : 'text-zinc-300'}`}
+                      />
+                      <span className="truncate">{card.isFavorite ? 'Retirer favori' : 'Favori'}</span>
                     </button>
-                  )}
+
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        await handleCopyNumber();
+                        setTimeout(() => setActionsMenuOpen(false), 450);
+                      }}
+                      className="px-3 py-2.5 rounded-xl bg-white/5 hover:bg-white/15 flex items-center gap-2 text-xs font-semibold transition-colors"
+                    >
+                      {copied ? (
+                        <Check className="w-4 h-4 text-emerald-400 shrink-0" strokeWidth={2.2} />
+                      ) : (
+                        <Copy className="w-4 h-4 text-zinc-300 shrink-0" strokeWidth={2} />
+                      )}
+                      <span className="truncate">{copied ? 'Copié' : 'Copier'}</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setActionsMenuOpen(false);
+                        BrightnessService.restore();
+                        OrientationService.restorePortrait(keepAppLandscapeRef.current);
+                        onEdit(card);
+                      }}
+                      className="px-3 py-2.5 rounded-xl bg-white/5 hover:bg-white/15 flex items-center gap-2 text-xs font-semibold transition-colors"
+                    >
+                      <Pencil className="w-4 h-4 text-zinc-300 shrink-0" strokeWidth={2} />
+                      <span className="truncate">Modifier</span>
+                    </button>
+
+                    {!confirmDelete ? (
+                      <button
+                        type="button"
+                        onClick={() => setConfirmDelete(true)}
+                        className="px-3 py-2.5 rounded-xl bg-rose-500/15 hover:bg-rose-500/25 text-rose-300 flex items-center gap-2 text-xs font-semibold transition-colors"
+                      >
+                        <Trash2 className="w-4 h-4 shrink-0" strokeWidth={2} />
+                        <span className="truncate">Supprimer</span>
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          setActionsMenuOpen(false);
+                          await BrightnessService.restore();
+                          await OrientationService.restorePortrait(keepAppLandscapeRef.current);
+                          await onDelete(card.id);
+                        }}
+                        className="px-3 py-2.5 rounded-xl bg-rose-600 text-white flex items-center gap-2 text-xs font-bold transition-colors"
+                      >
+                        <Check className="w-4 h-4 shrink-0" strokeWidth={2.2} />
+                        <span className="truncate">Confirmer</span>
+                      </button>
+                    )}
+                  </div>
                 </motion.div>
               </>
             )}
