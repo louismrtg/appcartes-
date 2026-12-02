@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
+  Bell,
   Check,
   CheckCircle2,
   ChevronDown,
@@ -8,6 +9,7 @@ import {
   Download,
   ExternalLink,
   Fingerprint,
+  Gift,
   KeyRound,
   LayoutGrid,
   Loader2,
@@ -48,6 +50,7 @@ import { HapticService } from '../services/HapticService';
 import { StorageService } from '../services/StorageService';
 import { LocationService } from '../services/LocationService';
 import { AvailableUpdate, UpdateService } from '../services/UpdateService';
+import { WidgetService } from '../services/WidgetService';
 import { SecurityLockModal } from './SecurityLockModal';
 import { BrandLogo } from './BrandLogo';
 import { ToggleSwitch } from './ToggleSwitch';
@@ -59,6 +62,7 @@ interface SettingsModalProps {
   onToggleWidgetPin: (card: LoyaltyCard) => Promise<void>;
   onSetMainWidgetCard: (cardId: string) => Promise<void>;
   onUpdateFound?: (update: AvailableUpdate) => void;
+  onPreviewChristmasCard?: () => void;
   onDataImported: () => Promise<void>;
   onClose: () => void;
 }
@@ -76,6 +80,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   onToggleWidgetPin,
   onSetMainWidgetCard,
   onUpdateFound,
+  onPreviewChristmasCard,
   onDataImported,
   onClose,
 }) => {
@@ -92,11 +97,13 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   } | null>(null);
   const [feedback, setFeedback] = useState<string | null>(null);
   const [checkingUpdate, setCheckingUpdate] = useState(false);
+  const [creatorMenuOpen, setCreatorMenuOpen] = useState(false);
   const [updateStatus, setUpdateStatus] = useState<{
     message: string;
     downloadUrl?: string;
   } | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const versionTapRef = useRef<{ count: number; lastAt: number }>({ count: 0, lastAt: 0 });
 
   const handleCheckUpdate = async () => {
     setCheckingUpdate(true);
@@ -519,9 +526,9 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 </IconBadge>
                 <div className="space-y-1 text-xs text-zinc-600 dark:text-zinc-300 leading-relaxed">
                   <p>
-                    Appuyez longuement sur l’écran d’accueil de votre téléphone, choisissez{' '}
+                    Appuyez longuement sur l’écran d’accueil du téléphone, choisissez{' '}
                     <strong className="text-zinc-900 dark:text-white">Widgets</strong> puis{' '}
-                    <strong className="text-zinc-900 dark:text-white">Mes Cartes</strong>.
+                    <strong className="text-zinc-900 dark:text-white">Mes Cartes</strong> (4 formats : Porte-Cartes Rapide, Carte Caisse Directe, Mini Carte 2×2 et Liste Express).
                   </p>
                   <p className="text-zinc-500 dark:text-zinc-400">
                     Astuce : vous pouvez aussi ajouter la tuile{' '}
@@ -1053,17 +1060,30 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                     </div>
                   </div>
 
-                  {/* Mises à jour via GitHub */}
+                  {/* Mises à jour via GitHub + accès caché créateur (5 appuis sur la version) */}
                   <div className="p-4 rounded-[22px] surface-card hc-surface space-y-3">
                     <div className="flex items-center justify-between gap-2">
-                      <div>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const now = Date.now();
+                          const withinWindow = now - versionTapRef.current.lastAt < 2500;
+                          const nextCount = withinWindow ? versionTapRef.current.count + 1 : 1;
+                          versionTapRef.current = { count: nextCount, lastAt: now };
+                          if (nextCount >= 5) {
+                            versionTapRef.current.count = 0;
+                            setCreatorMenuOpen((prev) => !prev);
+                          }
+                        }}
+                        className="text-left focus:outline-none select-none"
+                      >
                         <p className="font-bold text-sm text-zinc-900 dark:text-white">
                           Version v{APP_VERSION}
                         </p>
                         <p className="text-xs text-zinc-500 dark:text-zinc-400 hc-muted">
                           Mises à jour directes sans perte de cartes
                         </p>
-                      </div>
+                      </button>
                       <button
                         type="button"
                         disabled={checkingUpdate}
@@ -1078,6 +1098,44 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                         Vérifier
                       </button>
                     </div>
+
+                    {creatorMenuOpen && (
+                      <div className="p-3 rounded-xl bg-[#F3F1EC] dark:bg-[#111113] border border-zinc-200/80 dark:border-zinc-800 space-y-2.5">
+                        <p className="text-[11px] font-bold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
+                          Aperçu surprise de Noël
+                        </p>
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              onPreviewChristmasCard?.();
+                              onClose();
+                            }}
+                            className="py-2.5 px-3 rounded-xl bg-white dark:bg-[#1B1C20] border border-zinc-200/80 dark:border-zinc-800 text-xs font-bold text-zinc-900 dark:text-zinc-100 inline-flex items-center justify-center gap-1.5 active:scale-95 transition-transform"
+                          >
+                            <Gift className="w-3.5 h-3.5 text-rose-600 dark:text-rose-400" strokeWidth={2} />
+                            Afficher la carte cadeau
+                          </button>
+                          <button
+                            type="button"
+                            onClick={async () => {
+                              const res = await WidgetService.triggerChristmasNotificationPreview();
+                              if (res.sent) {
+                                showToast('Notification de Noël envoyée sur ce téléphone.');
+                              } else if (res.reason === 'permission') {
+                                showToast('Autorisez les notifications dans Android pour la tester.');
+                              } else {
+                                showToast('La notification native s’affiche uniquement sur Android.');
+                              }
+                            }}
+                            className="py-2.5 px-3 rounded-xl bg-white dark:bg-[#1B1C20] border border-zinc-200/80 dark:border-zinc-800 text-xs font-bold text-zinc-900 dark:text-zinc-100 inline-flex items-center justify-center gap-1.5 active:scale-95 transition-transform"
+                          >
+                            <Bell className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" strokeWidth={2} />
+                            Tester la notification Android
+                          </button>
+                        </div>
+                      </div>
+                    )}
 
                     {updateStatus && (
                       <div className="p-3 rounded-xl bg-[#F3F1EC] dark:bg-[#111113] border border-zinc-200/80 dark:border-zinc-800 space-y-2">
@@ -1103,9 +1161,14 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
             </AnimatePresence>
           </section>
 
-          <p className="text-center text-xs font-medium text-zinc-400 dark:text-zinc-500 hc-muted pb-2">
-            Mes Cartes · v{APP_VERSION} · © Louis Martignon (@louismrtg)
-          </p>
+          <a
+            href="https://github.com/louismrtg"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="block text-center text-xs font-medium text-zinc-400 dark:text-zinc-500 hover:text-zinc-700 dark:hover:text-zinc-300 transition-colors hc-muted pb-2"
+          >
+            Mes Cartes · v{APP_VERSION} · Conçu par Louis Martignon (@louismrtg)
+          </a>
         </div>
       </motion.div>
 

@@ -1,16 +1,20 @@
 import React, { useEffect, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
-import { Gift, Heart, Sparkles, X } from 'lucide-react';
+import { Gift, Heart, X } from 'lucide-react';
 import { AccentColor } from '../types';
 import { getAccent } from '../utils/accentTheme';
 
 interface ChristmasGiftBannerProps {
   accentColor?: AccentColor;
+  forcePreview?: boolean;
+  onClosePreview?: () => void;
   registerBackHandler?: (handler: (() => boolean) | null) => void;
 }
 
 export const ChristmasGiftBanner: React.FC<ChristmasGiftBannerProps> = ({
   accentColor,
+  forcePreview = false,
+  onClosePreview,
   registerBackHandler,
 }) => {
   const now = new Date();
@@ -41,14 +45,19 @@ export const ChristmasGiftBanner: React.FC<ChristmasGiftBannerProps> = ({
     return () => registerBackHandler(null);
   }, [registerBackHandler, modalOpen]);
 
-  if (!isChristmasWindow) {
+  if (!isChristmasWindow && !forcePreview) {
     return null;
   }
 
   const accent = getAccent(accentColor);
+  const showBanner = forcePreview ? true : !dismissed;
 
   const handleDismissBanner = (e: React.MouseEvent) => {
     e.stopPropagation();
+    if (forcePreview) {
+      onClosePreview?.();
+      return;
+    }
     setDismissed(true);
     try {
       localStorage.setItem(storageKey, '1');
@@ -59,25 +68,25 @@ export const ChristmasGiftBanner: React.FC<ChristmasGiftBannerProps> = ({
 
   return (
     <>
-      {!dismissed && (
+      {showBanner && (
         <motion.div
           initial={{ opacity: 0, y: -8 }}
           animate={{ opacity: 1, y: 0 }}
-          className="relative overflow-hidden rounded-[22px] p-4 text-white shadow-md"
+          className="relative overflow-hidden rounded-[22px] p-4 text-white shadow-md border border-[#E5C27A]/30"
           style={{
-            background: 'linear-gradient(135deg, #7F1D1D 0%, #991B1B 52%, #B45309 100%)',
+            background: 'linear-gradient(135deg, #6B1222 0%, #8F1D2C 58%, #9A3412 100%)',
           }}
         >
           <div className="relative z-10 flex items-center justify-between gap-3">
             <div className="flex items-center gap-3 min-w-0">
-              <div className="w-11 h-11 rounded-[14px] bg-white/15 border border-white/20 flex items-center justify-center shrink-0">
-                <Gift className="w-5 h-5 text-amber-200" strokeWidth={2} />
+              <div className="w-11 h-11 rounded-[14px] bg-white/12 border border-[#E5C27A]/35 flex items-center justify-center shrink-0">
+                <Gift className="w-5 h-5 text-[#F3D79B]" strokeWidth={1.9} />
               </div>
               <div className="min-w-0">
-                <p className="text-[11px] font-bold uppercase tracking-[0.1em] text-amber-200/90">
-                  25 décembre · Surprise
+                <p className="text-[11px] font-bold uppercase tracking-[0.12em] text-[#F3D79B]/90">
+                  25 décembre{forcePreview ? ' · Aperçu' : ''}
                 </p>
-                <p className="text-sm font-extrabold tracking-tight truncate">
+                <p className="text-sm font-extrabold tracking-tight leading-snug">
                   Joyeux Noël Papa
                 </p>
               </div>
@@ -89,7 +98,7 @@ export const ChristmasGiftBanner: React.FC<ChristmasGiftBannerProps> = ({
                 onClick={() => setModalOpen(true)}
                 className="px-3.5 py-2 rounded-xl bg-white text-zinc-900 text-xs font-extrabold shadow-sm active:scale-95 transition-transform"
               >
-                Ouvrir mon cadeau
+                Ouvrir
               </button>
               <button
                 type="button"
@@ -114,22 +123,25 @@ export const ChristmasGiftBanner: React.FC<ChristmasGiftBannerProps> = ({
             onClick={() => setModalOpen(false)}
           >
             <motion.div
-              initial={{ scale: 0.94, y: 16, opacity: 0 }}
+              initial={{ scale: 0.95, y: 14, opacity: 0 }}
               animate={{ scale: 1, y: 0, opacity: 1 }}
-              exit={{ scale: 0.94, y: 16, opacity: 0 }}
-              transition={{ type: 'spring', damping: 28, stiffness: 320 }}
+              exit={{ scale: 0.95, y: 14, opacity: 0 }}
+              transition={{ duration: 0.2, ease: 'easeOut' }}
               onClick={(e) => e.stopPropagation()}
-              className="w-full max-w-md rounded-[28px] surface-card hc-surface overflow-hidden shadow-2xl"
+              className="w-full max-w-md rounded-[28px] surface-card hc-surface overflow-hidden shadow-2xl border border-[#E5C27A]/25"
             >
               <div
-                className="p-6 text-white relative overflow-hidden"
+                className="p-6 text-white relative overflow-hidden border-b border-[#E5C27A]/25"
                 style={{
-                  background: 'linear-gradient(135deg, #7F1D1D 0%, #991B1B 55%, #B45309 100%)',
+                  background: 'linear-gradient(135deg, #6B1222 0%, #8F1D2C 60%, #9A3412 100%)',
                 }}
               >
                 <div className="flex items-start justify-between gap-3">
-                  <div className="w-12 h-12 rounded-2xl bg-white/15 border border-white/25 flex items-center justify-center">
-                    <Sparkles className="w-6 h-6 text-amber-200" strokeWidth={2} />
+                  <div className="inline-flex items-center gap-2.5 px-3 py-1.5 rounded-full bg-white/12 border border-[#E5C27A]/35">
+                    <Gift className="w-4 h-4 text-[#F3D79B]" strokeWidth={1.9} />
+                    <span className="text-[11px] font-bold uppercase tracking-[0.12em] text-[#F3D79B]">
+                      25 décembre
+                    </span>
                   </div>
                   <button
                     type="button"
@@ -140,11 +152,12 @@ export const ChristmasGiftBanner: React.FC<ChristmasGiftBannerProps> = ({
                     <X className="w-4 h-4" strokeWidth={2} />
                   </button>
                 </div>
-                <h2 className="mt-4 text-2xl font-extrabold tracking-tight">
+
+                <h2 className="mt-5 text-2xl font-extrabold tracking-tight">
                   Joyeux Noël Papa
                 </h2>
-                <p className="text-xs font-semibold text-amber-200/90 mt-0.5">
-                  Un petit mot rien que pour toi
+                <p className="text-xs font-medium text-white/80 mt-1">
+                  Un mot personnel glissé dans ton portefeuille
                 </p>
               </div>
 
@@ -155,7 +168,7 @@ export const ChristmasGiftBanner: React.FC<ChristmasGiftBannerProps> = ({
                   pour passer en caisse et régler en toute simplicité. Passe une très belle journée !
                 </p>
 
-                <div className="flex items-center justify-between pt-2 border-t border-zinc-200/70 dark:border-zinc-800">
+                <div className="flex items-center justify-between pt-3 border-t border-zinc-200/70 dark:border-zinc-800">
                   <span className="inline-flex items-center gap-1.5 text-sm font-bold text-zinc-900 dark:text-zinc-100">
                     <Heart className="w-4 h-4 text-rose-500 fill-rose-500" />
                     Louis

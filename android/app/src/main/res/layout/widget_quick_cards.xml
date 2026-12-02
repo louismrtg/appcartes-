@@ -3,7 +3,7 @@
     android:id="@+id/quick_widget_root"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="@drawable/widget_bg"
+    android:background="@drawable/widget_surface_bg"
     android:orientation="vertical"
     android:padding="14dp">
 
@@ -19,7 +19,7 @@
             android:layout_height="wrap_content"
             android:layout_weight="1"
             android:text="Mes Cartes"
-            android:textColor="#F8FAFC"
+            android:textColor="@color/widget_text_primary"
             android:textSize="14sp"
             android:textStyle="bold" />
 
@@ -27,13 +27,13 @@
             android:id="@+id/quick_open_wallet"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:background="@drawable/widget_pill_btn"
-            android:paddingLeft="10dp"
-            android:paddingRight="10dp"
+            android:background="@drawable/widget_chip_bg"
+            android:paddingLeft="11dp"
+            android:paddingRight="11dp"
             android:paddingTop="4dp"
             android:paddingBottom="4dp"
-            android:text="Portefeuille"
-            android:textColor="#E2E8F0"
+            android:text="Ouvrir"
+            android:textColor="@color/widget_text_primary"
             android:textSize="11sp"
             android:textStyle="bold" />
     </LinearLayout>
@@ -56,8 +56,9 @@
                 android:id="@+id/quick_slot_1_bg"
                 android:layout_width="match_parent"
                 android:layout_height="match_parent"
-                android:contentDescription="Fond carte 1"
-                android:scaleType="fitXY" />
+                android:background="@drawable/widget_fallback_card_bg"
+                android:contentDescription="Carte 1"
+                android:scaleType="centerCrop" />
 
             <LinearLayout
                 android:layout_width="match_parent"
@@ -72,7 +73,7 @@
                     android:layout_height="wrap_content"
                     android:ellipsize="end"
                     android:maxLines="1"
-                    android:text="Carte 1"
+                    android:text="E.Leclerc"
                     android:textColor="#FFFFFF"
                     android:textSize="13sp"
                     android:textStyle="bold" />
@@ -83,7 +84,7 @@
                     android:layout_height="wrap_content"
                     android:ellipsize="end"
                     android:maxLines="1"
-                    android:text="Ouvrir"
+                    android:text="Fidelite"
                     android:textColor="#D9FFFFFF"
                     android:textSize="10sp" />
             </LinearLayout>
@@ -100,8 +101,9 @@
                 android:id="@+id/quick_slot_2_bg"
                 android:layout_width="match_parent"
                 android:layout_height="match_parent"
-                android:contentDescription="Fond carte 2"
-                android:scaleType="fitXY" />
+                android:background="@drawable/widget_fallback_card_bg"
+                android:contentDescription="Carte 2"
+                android:scaleType="centerCrop" />
 
             <LinearLayout
                 android:layout_width="match_parent"
@@ -116,7 +118,7 @@
                     android:layout_height="wrap_content"
                     android:ellipsize="end"
                     android:maxLines="1"
-                    android:text="Carte 2"
+                    android:text="Carrefour"
                     android:textColor="#FFFFFF"
                     android:textSize="13sp"
                     android:textStyle="bold" />
@@ -127,7 +129,7 @@
                     android:layout_height="wrap_content"
                     android:ellipsize="end"
                     android:maxLines="1"
-                    android:text="Ouvrir"
+                    android:text="Fidelite"
                     android:textColor="#D9FFFFFF"
                     android:textSize="10sp" />
             </LinearLayout>
@@ -143,8 +145,9 @@
                 android:id="@+id/quick_slot_3_bg"
                 android:layout_width="match_parent"
                 android:layout_height="match_parent"
-                android:contentDescription="Fond carte 3"
-                android:scaleType="fitXY" />
+                android:background="@drawable/widget_fallback_card_bg"
+                android:contentDescription="Carte 3"
+                android:scaleType="centerCrop" />
 
             <LinearLayout
                 android:layout_width="match_parent"
@@ -159,7 +162,7 @@
                     android:layout_height="wrap_content"
                     android:ellipsize="end"
                     android:maxLines="1"
-                    android:text="Carte 3"
+                    android:text="Decathlon"
                     android:textColor="#FFFFFF"
                     android:textSize="13sp"
                     android:textStyle="bold" />
@@ -170,7 +173,7 @@
                     android:layout_height="wrap_content"
                     android:ellipsize="end"
                     android:maxLines="1"
-                    android:text="Ouvrir"
+                    android:text="Fidelite"
                     android:textColor="#D9FFFFFF"
                     android:textSize="10sp" />
             </LinearLayout>

@@ -119,6 +119,10 @@ export function App() {
   const [availableUpdate, setAvailableUpdate] = useState<AvailableUpdate | null>(null);
   const [nearbyMatches, setNearbyMatches] = useState<NearbyStoreMatch[]>([]);
   const [dismissedNearbyIds, setDismissedNearbyIds] = useState<string[]>([]);
+  const [previewChristmas, setPreviewChristmas] = useState<boolean>(() => {
+    if (typeof window === 'undefined') return false;
+    return new URLSearchParams(window.location.search).get('previewChristmas') === '1';
+  });
 
   const backgroundTimestampRef = useRef<number | null>(null);
   const lastStoreDetectRef = useRef<number>(0);
@@ -1110,6 +1114,8 @@ export function App() {
         {!selectionMode && !searchQuery.trim() && activeFilter === 'all' && (
           <ChristmasGiftBanner
             accentColor={settings.accentColor}
+            forcePreview={previewChristmas}
+            onClosePreview={() => setPreviewChristmas(false)}
             registerBackHandler={(fn) => {
               christmasBackRef.current = fn;
             }}
@@ -1199,15 +1205,11 @@ export function App() {
             transition={{ duration: 0.2 }}
             className="mt-6 p-8 rounded-[28px] surface-card hc-surface text-center"
           >
-            {/* Éventail tactile de cartes */}
-            <div className="relative w-28 h-20 mx-auto mb-5" aria-hidden="true">
-              <div className="absolute left-2 top-2 w-20 h-13 rounded-2xl bg-amber-500/20 dark:bg-amber-400/20 border border-amber-500/25 -rotate-12" />
-              <div className="absolute right-2 top-2 w-20 h-13 rounded-2xl bg-emerald-500/20 dark:bg-emerald-400/20 border border-emerald-500/25 rotate-12" />
-              <div
-                className={`absolute inset-x-3 top-3 h-14 rounded-2xl shadow-md flex items-center justify-center ${accent.primaryBtn}`}
-              >
-                <CreditCard className="w-6 h-6" fill="currentColor" fillOpacity={0.18} strokeWidth={2} />
-              </div>
+            <div
+              className="w-14 h-14 mx-auto mb-4 rounded-2xl bg-[#F3F1EC] dark:bg-[#111113] border border-zinc-200/80 dark:border-zinc-800 flex items-center justify-center text-zinc-700 dark:text-zinc-300"
+              aria-hidden="true"
+            >
+              <CreditCard className="w-6 h-6" strokeWidth={1.8} />
             </div>
 
             <h2 className="text-lg font-extrabold text-zinc-900 dark:text-white">
@@ -1506,6 +1508,10 @@ export function App() {
               onUpdateFound={(upd) => {
                 setSettingsModalOpen(false);
                 setAvailableUpdate(upd);
+              }}
+              onPreviewChristmasCard={() => {
+                setSettingsModalOpen(false);
+                setPreviewChristmas(true);
               }}
               onDataImported={async () => {
                 await reloadDatabase();

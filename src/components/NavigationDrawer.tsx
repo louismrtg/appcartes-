@@ -393,9 +393,14 @@ export const NavigationDrawer: React.FC<NavigationDrawerProps> = ({
                 Paramètres
               </button>
 
-              <p className="text-center text-[11px] font-medium text-zinc-400 dark:text-zinc-500 pb-0.5">
-                © Louis Martignon · @louismrtg
-              </p>
+              <a
+                href="https://github.com/louismrtg"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="block text-center text-[11px] font-medium text-zinc-400 dark:text-zinc-500 hover:text-zinc-700 dark:hover:text-zinc-300 transition-colors pb-0.5"
+              >
+                Conçu par Louis Martignon · @louismrtg
+              </a>
             </div>
 
             {/* Sous-panneau édition / création d'un dossier */}

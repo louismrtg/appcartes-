@@ -185,8 +185,13 @@ function patchManifest() {
     manifest = manifest.replace('</activity>', `${deepLinkFilter}\n        </activity>`);
   }
 
-  if (!manifest.includes('MesCartesQuickWidgetProvider')) {
-    const receiversBlock = `
+  // Nettoyer d'eventuels anciens receivers de widgets avant re-injection propre (4 widgets)
+  manifest = manifest.replace(
+    /\s*<receiver[\s\S]*?(?:MesCartesQuickWidgetProvider|MesCartesBarcodeWidgetProvider|MesCartesMiniWidgetProvider|MesCartesListWidgetProvider)[\s\S]*?<\/receiver>/g,
+    ''
+  );
+
+  const receiversBlock = `
         <receiver
             android:name=".MesCartesQuickWidgetProvider"
             android:exported="true"
@@ -205,14 +210,38 @@ function patchManifest() {
             android:label="@string/widget_barcode_name">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <action android:name="com.famille.mescartes.ACTION_NEXT_BARCODE_CARD" />
             </intent-filter>
             <meta-data
                 android:name="android.appwidget.provider"
                 android:resource="@xml/mes_cartes_barcode_widget_info" />
+        </receiver>
+
+        <receiver
+            android:name=".MesCartesMiniWidgetProvider"
+            android:exported="true"
+            android:label="@string/widget_mini_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/mes_cartes_mini_widget_info" />
+        </receiver>
+
+        <receiver
+            android:name=".MesCartesListWidgetProvider"
+            android:exported="true"
+            android:label="@string/widget_list_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/mes_cartes_list_widget_info" />
         </receiver>`;
 
-    manifest = manifest.replace('</application>', `${receiversBlock}\n    </application>`);
-  }
+  manifest = manifest.replace('</application>', `${receiversBlock}\n    </application>`);
 
   if (!manifest.includes('InstallResultReceiver')) {
     const installReceiverBlock = `
@@ -255,7 +284,7 @@ function patchManifest() {
   }
 
   fs.writeFileSync(MANIFEST_PATH, manifest, 'utf8');
-  console.log('AndroidManifest.xml mis a jour avec permissions, MLKit, deep-link et 2 Widgets.');
+  console.log('AndroidManifest.xml mis a jour avec permissions, MLKit, deep-link et 4 Widgets.');
 }
 
 function patchStringsXml() {
@@ -263,22 +292,25 @@ function patchStringsXml() {
   if (!fs.existsSync(stringsPath)) return;
 
   let stringsXml = fs.readFileSync(stringsPath, 'utf8');
-  // Supprime d'eventuelles anciennes cles v1
-  stringsXml = stringsXml.replace(/\s*<string name="widget_name">[\s\S]*?<\/string>/g, '');
-  stringsXml = stringsXml.replace(/\s*<string name="widget_description">[\s\S]*?<\/string>/g, '');
+  stringsXml = stringsXml.replace(
+    /\s*<string name="widget_(?:name|description|quick_name|quick_description|barcode_name|barcode_description|mini_name|mini_description|list_name|list_description)">[\s\S]*?<\/string>/g,
+    ''
+  );
 
-  if (!stringsXml.includes('widget_quick_name')) {
-    stringsXml = stringsXml.replace(
-      '</resources>',
-      `    <string name="widget_quick_name">Mes Cartes — Acces Rapide (3 Cartes)</string>
-    <string name="widget_quick_description">Acces direct en un appui vers vos 3 cartes favorites.</string>
-    <string name="widget_barcode_name">Mes Cartes — Carte Favorite Directe</string>
-    <string name="widget_barcode_description">Affiche directement le code-barres de votre carte principale.</string>
+  stringsXml = stringsXml.replace(
+    '</resources>',
+    `    <string name="widget_quick_name">Porte-Cartes Rapide</string>
+    <string name="widget_quick_description">3 cartes favorites en acces direct avec leurs couleurs.</string>
+    <string name="widget_barcode_name">Carte Caisse Directe</string>
+    <string name="widget_barcode_description">Code-barres grand format aux couleurs de la carte.</string>
+    <string name="widget_mini_name">Mini Carte Express</string>
+    <string name="widget_mini_description">Tuile compacte 2x2 pour ouvrir votre carte principale.</string>
+    <string name="widget_list_name">Liste Express</string>
+    <string name="widget_list_description">Liste epuree de vos 4 cartes les plus utilisees.</string>
 </resources>`
-    );
-  }
+  );
   fs.writeFileSync(stringsPath, stringsXml, 'utf8');
-  console.log('res/values/strings.xml mis a jour.');
+  console.log('res/values/strings.xml mis a jour (4 widgets).');
 }
 
 function writeAdaptiveIconFiles() {
@@ -317,40 +349,76 @@ function writeWidgetAndBridgeFiles() {
   const drawableDir = path.join(ANDROID_MAIN, 'res', 'drawable');
   const layoutDir = path.join(ANDROID_MAIN, 'res', 'layout');
   const xmlDir = path.join(ANDROID_MAIN, 'res', 'xml');
+  const valuesDir = path.join(ANDROID_MAIN, 'res', 'values');
+  const valuesNightDir = path.join(ANDROID_MAIN, 'res', 'values-night');
   const javaDir = path.join(ANDROID_MAIN, 'java', 'com', 'famille', 'mescartes');
 
   ensureDir(drawableDir);
   ensureDir(layoutDir);
   ensureDir(xmlDir);
+  ensureDir(valuesDir);
+  ensureDir(valuesNightDir);
   ensureDir(javaDir);
 
-  // Nettoyage des fichiers v1 s'ils existent
+  // Nettoyage des anciens fichiers v1/v2 obsoletes
   removeIfExists(path.join(javaDir, 'MesCartesWidgetProvider.java'));
   removeIfExists(path.join(layoutDir, 'widget_mes_cartes.xml'));
   removeIfExists(path.join(xmlDir, 'mes_cartes_widget_info.xml'));
+  removeIfExists(path.join(drawableDir, 'widget_bg.xml'));
+  removeIfExists(path.join(drawableDir, 'widget_pill_btn.xml'));
+  removeIfExists(path.join(drawableDir, 'widget_card_pill.xml'));
 
-  // Drawables modernes Material You / Wallet
+  // Couleurs adaptatives Clair / Sombre (alignees sur #F3F1EC / #111113)
   fs.writeFileSync(
-    path.join(drawableDir, 'widget_bg.xml'),
+    path.join(valuesDir, 'colors.xml'),
+    `<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="widget_surface">#F3F1EC</color>
+    <color name="widget_surface_stroke">#DDD7CC</color>
+    <color name="widget_item_bg">#FFFFFF</color>
+    <color name="widget_item_stroke">#E7E2D8</color>
+    <color name="widget_chip_bg">#E6E1D6</color>
+    <color name="widget_text_primary">#111113</color>
+    <color name="widget_text_secondary">#64748B</color>
+</resources>
+`,
+    'utf8'
+  );
+
+  fs.writeFileSync(
+    path.join(valuesNightDir, 'colors.xml'),
+    `<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="widget_surface">#16171B</color>
+    <color name="widget_surface_stroke">#282A33</color>
+    <color name="widget_item_bg">#202229</color>
+    <color name="widget_item_stroke">#2D303B</color>
+    <color name="widget_chip_bg">#262933</color>
+    <color name="widget_text_primary">#F4F4F6</color>
+    <color name="widget_text_secondary">#9CA3AF</color>
+</resources>
+`,
+    'utf8'
+  );
+
+  // Drawables Material You adaptatifs
+  fs.writeFileSync(
+    path.join(drawableDir, 'widget_surface_bg.xml'),
     `<?xml version="1.0" encoding="utf-8"?>
 <shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
-    <gradient
-        android:angle="315"
-        android:startColor="#0F172A"
-        android:endColor="#1E293B"
-        android:type="linear" />
-    <corners android:radius="28dp" />
-    <stroke android:width="1dp" android:color="#334155" />
+    <solid android:color="@color/widget_surface" />
+    <corners android:radius="26dp" />
+    <stroke android:width="1dp" android:color="@color/widget_surface_stroke" />
 </shape>
 `,
     'utf8'
   );
 
   fs.writeFileSync(
-    path.join(drawableDir, 'widget_pill_btn.xml'),
+    path.join(drawableDir, 'widget_chip_bg.xml'),
     `<?xml version="1.0" encoding="utf-8"?>
 <shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
-    <solid android:color="#26FFFFFF" />
+    <solid android:color="@color/widget_chip_bg" />
     <corners android:radius="50dp" />
 </shape>
 `,
@@ -358,15 +426,12 @@ function writeWidgetAndBridgeFiles() {
   );
 
   fs.writeFileSync(
-    path.join(drawableDir, 'widget_card_pill.xml'),
+    path.join(drawableDir, 'widget_list_row_bg.xml'),
     `<?xml version="1.0" encoding="utf-8"?>
 <shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
-    <gradient
-        android:angle="315"
-        android:startColor="#2563EB"
-        android:endColor="#1E3A8A"
-        android:type="linear" />
-    <corners android:radius="18dp" />
+    <solid android:color="@color/widget_item_bg" />
+    <corners android:radius="16dp" />
+    <stroke android:width="1dp" android:color="@color/widget_item_stroke" />
 </shape>
 `,
     'utf8'
@@ -377,13 +442,28 @@ function writeWidgetAndBridgeFiles() {
     `<?xml version="1.0" encoding="utf-8"?>
 <shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
     <solid android:color="#FFFFFF" />
-    <corners android:radius="20dp" />
+    <corners android:radius="18dp" />
 </shape>
 `,
     'utf8'
   );
 
-  // Info XML Widget 1 (Acces Rapide 3 Cartes)
+  fs.writeFileSync(
+    path.join(drawableDir, 'widget_fallback_card_bg.xml'),
+    `<?xml version="1.0" encoding="utf-8"?>
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
+    <gradient
+        android:angle="315"
+        android:startColor="#1E293B"
+        android:endColor="#0F172A"
+        android:type="linear" />
+    <corners android:radius="26dp" />
+</shape>
+`,
+    'utf8'
+  );
+
+  // Provider Info XMLs (avec previewLayout Android 12+)
   fs.writeFileSync(
     path.join(xmlDir, 'mes_cartes_quick_widget_info.xml'),
     `<?xml version="1.0" encoding="utf-8"?>
@@ -394,6 +474,7 @@ function writeWidgetAndBridgeFiles() {
     android:targetCellHeight="2"
     android:updatePeriodMillis="1800000"
     android:initialLayout="@layout/widget_quick_cards"
+    android:previewLayout="@layout/widget_quick_cards"
     android:resizeMode="horizontal|vertical"
     android:widgetCategory="home_screen"
     android:description="@string/widget_quick_description" />
@@ -401,7 +482,6 @@ function writeWidgetAndBridgeFiles() {
     'utf8'
   );
 
-  // Info XML Widget 2 (Carte Favorite Directe)
   fs.writeFileSync(
     path.join(xmlDir, 'mes_cartes_barcode_widget_info.xml'),
     `<?xml version="1.0" encoding="utf-8"?>
@@ -412,6 +492,7 @@ function writeWidgetAndBridgeFiles() {
     android:targetCellHeight="2"
     android:updatePeriodMillis="1800000"
     android:initialLayout="@layout/widget_barcode_direct"
+    android:previewLayout="@layout/widget_barcode_direct"
     android:resizeMode="horizontal|vertical"
     android:widgetCategory="home_screen"
     android:description="@string/widget_barcode_description" />
@@ -419,7 +500,43 @@ function writeWidgetAndBridgeFiles() {
     'utf8'
   );
 
-  // Layout XML Widget 1 : Cartes arrondies avec degrade rendu par Bitmap (aucun rectangle coupe)
+  fs.writeFileSync(
+    path.join(xmlDir, 'mes_cartes_mini_widget_info.xml'),
+    `<?xml version="1.0" encoding="utf-8"?>
+<appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
+    android:minWidth="110dp"
+    android:minHeight="110dp"
+    android:targetCellWidth="2"
+    android:targetCellHeight="2"
+    android:updatePeriodMillis="1800000"
+    android:initialLayout="@layout/widget_mini_card"
+    android:previewLayout="@layout/widget_mini_card"
+    android:resizeMode="horizontal|vertical"
+    android:widgetCategory="home_screen"
+    android:description="@string/widget_mini_description" />
+`,
+    'utf8'
+  );
+
+  fs.writeFileSync(
+    path.join(xmlDir, 'mes_cartes_list_widget_info.xml'),
+    `<?xml version="1.0" encoding="utf-8"?>
+<appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
+    android:minWidth="210dp"
+    android:minHeight="180dp"
+    android:targetCellWidth="4"
+    android:targetCellHeight="3"
+    android:updatePeriodMillis="1800000"
+    android:initialLayout="@layout/widget_list_cards"
+    android:previewLayout="@layout/widget_list_cards"
+    android:resizeMode="horizontal|vertical"
+    android:widgetCategory="home_screen"
+    android:description="@string/widget_list_description" />
+`,
+    'utf8'
+  );
+
+  // Layout Widget 1 : Porte-Cartes Rapide (4x2 adaptatif)
   fs.writeFileSync(
     path.join(layoutDir, 'widget_quick_cards.xml'),
     `<?xml version="1.0" encoding="utf-8"?>
@@ -427,7 +544,7 @@ function writeWidgetAndBridgeFiles() {
     android:id="@+id/quick_widget_root"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="@drawable/widget_bg"
+    android:background="@drawable/widget_surface_bg"
     android:orientation="vertical"
     android:padding="14dp">
 
@@ -443,7 +560,7 @@ function writeWidgetAndBridgeFiles() {
             android:layout_height="wrap_content"
             android:layout_weight="1"
             android:text="Mes Cartes"
-            android:textColor="#F8FAFC"
+            android:textColor="@color/widget_text_primary"
             android:textSize="14sp"
             android:textStyle="bold" />
 
@@ -451,13 +568,13 @@ function writeWidgetAndBridgeFiles() {
             android:id="@+id/quick_open_wallet"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:background="@drawable/widget_pill_btn"
-            android:paddingLeft="10dp"
-            android:paddingRight="10dp"
+            android:background="@drawable/widget_chip_bg"
+            android:paddingLeft="11dp"
+            android:paddingRight="11dp"
             android:paddingTop="4dp"
             android:paddingBottom="4dp"
-            android:text="Portefeuille"
-            android:textColor="#E2E8F0"
+            android:text="Ouvrir"
+            android:textColor="@color/widget_text_primary"
             android:textSize="11sp"
             android:textStyle="bold" />
     </LinearLayout>
@@ -480,8 +597,9 @@ function writeWidgetAndBridgeFiles() {
                 android:id="@+id/quick_slot_1_bg"
                 android:layout_width="match_parent"
                 android:layout_height="match_parent"
-                android:contentDescription="Fond carte 1"
-                android:scaleType="fitXY" />
+                android:background="@drawable/widget_fallback_card_bg"
+                android:contentDescription="Carte 1"
+                android:scaleType="centerCrop" />
 
             <LinearLayout
                 android:layout_width="match_parent"
@@ -496,7 +614,7 @@ function writeWidgetAndBridgeFiles() {
                     android:layout_height="wrap_content"
                     android:ellipsize="end"
                     android:maxLines="1"
-                    android:text="Carte 1"
+                    android:text="E.Leclerc"
                     android:textColor="#FFFFFF"
                     android:textSize="13sp"
                     android:textStyle="bold" />
@@ -507,7 +625,7 @@ function writeWidgetAndBridgeFiles() {
                     android:layout_height="wrap_content"
                     android:ellipsize="end"
                     android:maxLines="1"
-                    android:text="Ouvrir"
+                    android:text="Fidelite"
                     android:textColor="#D9FFFFFF"
                     android:textSize="10sp" />
             </LinearLayout>
@@ -524,8 +642,9 @@ function writeWidgetAndBridgeFiles() {
                 android:id="@+id/quick_slot_2_bg"
                 android:layout_width="match_parent"
                 android:layout_height="match_parent"
-                android:contentDescription="Fond carte 2"
-                android:scaleType="fitXY" />
+                android:background="@drawable/widget_fallback_card_bg"
+                android:contentDescription="Carte 2"
+                android:scaleType="centerCrop" />
 
             <LinearLayout
                 android:layout_width="match_parent"
@@ -540,7 +659,7 @@ function writeWidgetAndBridgeFiles() {
                     android:layout_height="wrap_content"
                     android:ellipsize="end"
                     android:maxLines="1"
-                    android:text="Carte 2"
+                    android:text="Carrefour"
                     android:textColor="#FFFFFF"
                     android:textSize="13sp"
                     android:textStyle="bold" />
@@ -551,7 +670,7 @@ function writeWidgetAndBridgeFiles() {
                     android:layout_height="wrap_content"
                     android:ellipsize="end"
                     android:maxLines="1"
-                    android:text="Ouvrir"
+                    android:text="Fidelite"
                     android:textColor="#D9FFFFFF"
                     android:textSize="10sp" />
             </LinearLayout>
@@ -567,8 +686,9 @@ function writeWidgetAndBridgeFiles() {
                 android:id="@+id/quick_slot_3_bg"
                 android:layout_width="match_parent"
                 android:layout_height="match_parent"
-                android:contentDescription="Fond carte 3"
-                android:scaleType="fitXY" />
+                android:background="@drawable/widget_fallback_card_bg"
+                android:contentDescription="Carte 3"
+                android:scaleType="centerCrop" />
 
             <LinearLayout
                 android:layout_width="match_parent"
@@ -583,7 +703,7 @@ function writeWidgetAndBridgeFiles() {
                     android:layout_height="wrap_content"
                     android:ellipsize="end"
                     android:maxLines="1"
-                    android:text="Carte 3"
+                    android:text="Decathlon"
                     android:textColor="#FFFFFF"
                     android:textSize="13sp"
                     android:textStyle="bold" />
@@ -594,7 +714,7 @@ function writeWidgetAndBridgeFiles() {
                     android:layout_height="wrap_content"
                     android:ellipsize="end"
                     android:maxLines="1"
-                    android:text="Ouvrir"
+                    android:text="Fidelite"
                     android:textColor="#D9FFFFFF"
                     android:textSize="10sp" />
             </LinearLayout>
@@ -605,108 +725,451 @@ function writeWidgetAndBridgeFiles() {
     'utf8'
   );
 
-  // Layout XML Widget 2 (Carte Favorite Directe avec badge couleur + code-barres plein cadre)
+  // Layout Widget 2 : Carte Caisse Directe (4x2 plein fond couleur carte + bouton bascule)
   fs.writeFileSync(
     path.join(layoutDir, 'widget_barcode_direct.xml'),
     `<?xml version="1.0" encoding="utf-8"?>
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/barcode_widget_root"
     android:layout_width="match_parent"
+    android:layout_height="match_parent">
+
+    <ImageView
+        android:id="@+id/barcode_widget_bg"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:background="@drawable/widget_fallback_card_bg"
+        android:contentDescription="Fond carte"
+        android:scaleType="fitXY" />
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:orientation="vertical"
+        android:padding="12dp">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:paddingBottom="8dp">
+
+            <ImageView
+                android:id="@+id/barcode_widget_badge"
+                android:layout_width="28dp"
+                android:layout_height="28dp"
+                android:layout_marginEnd="10dp"
+                android:contentDescription="Monogramme" />
+
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:orientation="vertical">
+
+                <TextView
+                    android:id="@+id/barcode_widget_title"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:ellipsize="end"
+                    android:maxLines="1"
+                    android:text="Carte Principale"
+                    android:textColor="#FFFFFF"
+                    android:textSize="14sp"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:id="@+id/barcode_widget_brand"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:ellipsize="end"
+                    android:maxLines="1"
+                    android:text="Mes Cartes"
+                    android:textColor="#D9FFFFFF"
+                    android:textSize="11sp" />
+            </LinearLayout>
+
+            <TextView
+                android:id="@+id/barcode_widget_next"
+                android:layout_width="32dp"
+                android:layout_height="28dp"
+                android:background="@drawable/widget_white_box"
+                android:gravity="center"
+                android:text="›"
+                android:textColor="#111113"
+                android:textSize="16sp"
+                android:textStyle="bold" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_weight="1"
+            android:background="@drawable/widget_white_box"
+            android:gravity="center"
+            android:orientation="vertical"
+            android:paddingLeft="12dp"
+            android:paddingRight="12dp"
+            android:paddingTop="8dp"
+            android:paddingBottom="8dp">
+
+            <ImageView
+                android:id="@+id/barcode_widget_image"
+                android:layout_width="match_parent"
+                android:layout_height="0dp"
+                android:layout_weight="1"
+                android:contentDescription="Code-barres de la carte"
+                android:scaleType="fitCenter" />
+
+            <TextView
+                android:id="@+id/barcode_widget_number"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                android:ellipsize="end"
+                android:maxLines="1"
+                android:text="Appuyez pour ouvrir"
+                android:textColor="#111113"
+                android:textSize="12sp"
+                android:textStyle="bold"
+                android:typeface="monospace" />
+        </LinearLayout>
+    </LinearLayout>
+</FrameLayout>
+`,
+    'utf8'
+  );
+
+  // Layout Widget 3 : Mini Carte Express (2x2 compact)
+  fs.writeFileSync(
+    path.join(layoutDir, 'widget_mini_card.xml'),
+    `<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/mini_widget_root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent">
+
+    <ImageView
+        android:id="@+id/mini_widget_bg"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:background="@drawable/widget_fallback_card_bg"
+        android:contentDescription="Mini carte"
+        android:scaleType="centerCrop" />
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:gravity="bottom|start"
+        android:orientation="vertical"
+        android:padding="14dp">
+
+        <TextView
+            android:id="@+id/mini_widget_title"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:ellipsize="end"
+            android:maxLines="2"
+            android:text="Ma Carte"
+            android:textColor="#FFFFFF"
+            android:textSize="15sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:id="@+id/mini_widget_sub"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="2dp"
+            android:ellipsize="end"
+            android:maxLines="1"
+            android:text="Acces caisse"
+            android:textColor="#D9FFFFFF"
+            android:textSize="11sp" />
+    </LinearLayout>
+</FrameLayout>
+`,
+    'utf8'
+  );
+
+  // Layout Widget 4 : Liste Express (4x3 adaptatif, 4 cartes)
+  fs.writeFileSync(
+    path.join(layoutDir, 'widget_list_cards.xml'),
+    `<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/list_widget_root"
+    android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="@drawable/widget_bg"
+    android:background="@drawable/widget_surface_bg"
     android:orientation="vertical"
-    android:padding="12dp">
+    android:padding="14dp">
 
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:gravity="center_vertical"
         android:orientation="horizontal"
-        android:paddingBottom="8dp">
-
-        <ImageView
-            android:id="@+id/barcode_widget_accent"
-            android:layout_width="14dp"
-            android:layout_height="14dp"
-            android:layout_marginEnd="8dp"
-            android:contentDescription="Couleur carte" />
+        android:paddingBottom="10dp">
 
         <TextView
-            android:id="@+id/barcode_widget_title"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
-            android:ellipsize="end"
-            android:maxLines="1"
-            android:text="Carte principale"
-            android:textColor="#F8FAFC"
+            android:text="Mes Cartes"
+            android:textColor="@color/widget_text_primary"
             android:textSize="14sp"
             android:textStyle="bold" />
 
         <TextView
-            android:id="@+id/barcode_widget_brand"
+            android:id="@+id/list_open_wallet"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:background="@drawable/widget_pill_btn"
-            android:paddingLeft="9dp"
-            android:paddingRight="9dp"
-            android:paddingTop="3dp"
-            android:paddingBottom="3dp"
-            android:text="Mes Cartes"
-            android:textColor="#E2E8F0"
-            android:textSize="10sp"
+            android:background="@drawable/widget_chip_bg"
+            android:paddingLeft="11dp"
+            android:paddingRight="11dp"
+            android:paddingTop="4dp"
+            android:paddingBottom="4dp"
+            android:text="Tout voir"
+            android:textColor="@color/widget_text_primary"
+            android:textSize="11sp"
             android:textStyle="bold" />
     </LinearLayout>
 
     <LinearLayout
+        android:id="@+id/list_row_1"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_marginBottom="6dp"
+        android:layout_weight="1"
+        android:background="@drawable/widget_list_row_bg"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingLeft="10dp"
+        android:paddingRight="12dp">
+
+        <ImageView
+            android:id="@+id/list_row_1_badge"
+            android:layout_width="30dp"
+            android:layout_height="30dp"
+            android:layout_marginEnd="10dp"
+            android:contentDescription="Logo 1" />
+
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:orientation="vertical">
+
+            <TextView
+                android:id="@+id/list_row_1_title"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:ellipsize="end"
+                android:maxLines="1"
+                android:text="E.Leclerc"
+                android:textColor="@color/widget_text_primary"
+                android:textSize="13sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/list_row_1_sub"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:ellipsize="end"
+                android:maxLines="1"
+                android:text="Supermarchés"
+                android:textColor="@color/widget_text_secondary"
+                android:textSize="11sp" />
+        </LinearLayout>
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="›"
+            android:textColor="@color/widget_text_secondary"
+            android:textSize="16sp"
+            android:textStyle="bold" />
+    </LinearLayout>
+
+    <LinearLayout
+        android:id="@+id/list_row_2"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_marginBottom="6dp"
+        android:layout_weight="1"
+        android:background="@drawable/widget_list_row_bg"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingLeft="10dp"
+        android:paddingRight="12dp">
+
+        <ImageView
+            android:id="@+id/list_row_2_badge"
+            android:layout_width="30dp"
+            android:layout_height="30dp"
+            android:layout_marginEnd="10dp"
+            android:contentDescription="Logo 2" />
+
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:orientation="vertical">
+
+            <TextView
+                android:id="@+id/list_row_2_title"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:ellipsize="end"
+                android:maxLines="1"
+                android:text="Carrefour"
+                android:textColor="@color/widget_text_primary"
+                android:textSize="13sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/list_row_2_sub"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:ellipsize="end"
+                android:maxLines="1"
+                android:text="Supermarchés"
+                android:textColor="@color/widget_text_secondary"
+                android:textSize="11sp" />
+        </LinearLayout>
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="›"
+            android:textColor="@color/widget_text_secondary"
+            android:textSize="16sp"
+            android:textStyle="bold" />
+    </LinearLayout>
+
+    <LinearLayout
+        android:id="@+id/list_row_3"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_marginBottom="6dp"
+        android:layout_weight="1"
+        android:background="@drawable/widget_list_row_bg"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingLeft="10dp"
+        android:paddingRight="12dp">
+
+        <ImageView
+            android:id="@+id/list_row_3_badge"
+            android:layout_width="30dp"
+            android:layout_height="30dp"
+            android:layout_marginEnd="10dp"
+            android:contentDescription="Logo 3" />
+
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:orientation="vertical">
+
+            <TextView
+                android:id="@+id/list_row_3_title"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:ellipsize="end"
+                android:maxLines="1"
+                android:text="Decathlon"
+                android:textColor="@color/widget_text_primary"
+                android:textSize="13sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/list_row_3_sub"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:ellipsize="end"
+                android:maxLines="1"
+                android:text="Sport"
+                android:textColor="@color/widget_text_secondary"
+                android:textSize="11sp" />
+        </LinearLayout>
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="›"
+            android:textColor="@color/widget_text_secondary"
+            android:textSize="16sp"
+            android:textStyle="bold" />
+    </LinearLayout>
+
+    <LinearLayout
+        android:id="@+id/list_row_4"
         android:layout_width="match_parent"
         android:layout_height="0dp"
         android:layout_weight="1"
-        android:background="@drawable/widget_white_box"
-        android:gravity="center"
-        android:orientation="vertical"
-        android:paddingLeft="12dp"
-        android:paddingRight="12dp"
-        android:paddingTop="8dp"
-        android:paddingBottom="8dp">
+        android:background="@drawable/widget_list_row_bg"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingLeft="10dp"
+        android:paddingRight="12dp">
 
         <ImageView
-            android:id="@+id/barcode_widget_image"
-            android:layout_width="match_parent"
-            android:layout_height="0dp"
+            android:id="@+id/list_row_4_badge"
+            android:layout_width="30dp"
+            android:layout_height="30dp"
+            android:layout_marginEnd="10dp"
+            android:contentDescription="Logo 4" />
+
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
             android:layout_weight="1"
-            android:contentDescription="Code-barres de la carte"
-            android:scaleType="fitCenter" />
+            android:orientation="vertical">
+
+            <TextView
+                android:id="@+id/list_row_4_title"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:ellipsize="end"
+                android:maxLines="1"
+                android:text="Leroy Merlin"
+                android:textColor="@color/widget_text_primary"
+                android:textSize="13sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/list_row_4_sub"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:ellipsize="end"
+                android:maxLines="1"
+                android:text="Bricolage"
+                android:textColor="@color/widget_text_secondary"
+                android:textSize="11sp" />
+        </LinearLayout>
 
         <TextView
-            android:id="@+id/barcode_widget_number"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_marginTop="3dp"
-            android:ellipsize="end"
-            android:maxLines="1"
-            android:text="Appuyez pour ouvrir"
-            android:textColor="#0F172A"
-            android:textSize="12sp"
-            android:textStyle="bold"
-            android:typeface="monospace" />
+            android:text="›"
+            android:textColor="@color/widget_text_secondary"
+            android:textSize="16sp"
+            android:textStyle="bold" />
     </LinearLayout>
 </LinearLayout>
 `,
     'utf8'
   );
 
-  // Java Provider 1 : MesCartesQuickWidgetProvider avec rendu Bitmap arrondi degrade
+  // Helper Java partage : rendu haute definition des cartes, monogrammes et codes
   fs.writeFileSync(
-    path.join(javaDir, 'MesCartesQuickWidgetProvider.java'),
+    path.join(javaDir, 'WidgetCardArt.java'),
     `package com.famille.mescartes;
 
 import android.app.PendingIntent;
-import android.appwidget.AppWidgetManager;
-import android.appwidget.AppWidgetProvider;
 import android.content.Context;
 import android.content.Intent;
-import android.content.SharedPreferences;
 import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.graphics.Color;
@@ -714,17 +1177,269 @@ import android.graphics.LinearGradient;
 import android.graphics.Paint;
 import android.graphics.RectF;
 import android.graphics.Shader;
+import android.graphics.Typeface;
 import android.net.Uri;
 import android.os.Build;
+import org.json.JSONArray;
+import org.json.JSONObject;
+
+public class WidgetCardArt {
+
+    public static final String PREFS_NAME = "CapacitorStorage";
+    public static final String WIDGET_PAYLOAD_KEY = "mescartes_widget_payload";
+
+    public static JSONArray loadCards(Context context) {
+        try {
+            String raw = context
+                .getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+                .getString(WIDGET_PAYLOAD_KEY, "[]");
+            return new JSONArray(raw);
+        } catch (Exception e) {
+            return new JSONArray();
+        }
+    }
+
+    public static int parseColorSafe(String hex, int fallback) {
+        if (hex == null || hex.trim().isEmpty()) return fallback;
+        try {
+            return Color.parseColor(hex.trim());
+        } catch (IllegalArgumentException e) {
+            return fallback;
+        }
+    }
+
+    public static int resolveSecondaryColor(String secondaryHex, int primaryColor) {
+        if (secondaryHex != null && !secondaryHex.trim().isEmpty()) {
+            try {
+                return Color.parseColor(secondaryHex.trim());
+            } catch (IllegalArgumentException ignored) {
+                // Utilise l'assombrissement ci-dessous
+            }
+        }
+        return Color.rgb(
+            Math.max(0, (int) (Color.red(primaryColor) * 0.56)),
+            Math.max(0, (int) (Color.green(primaryColor) * 0.56)),
+            Math.max(0, (int) (Color.blue(primaryColor) * 0.56))
+        );
+    }
+
+    public static String extractInitials(String name) {
+        if (name == null) return "MC";
+        String cleaned = name.trim().replaceAll("[^\\\\p{L}\\\\p{N}]+", " ").trim();
+        if (cleaned.isEmpty()) return "MC";
+        String[] parts = cleaned.split("\\\\s+");
+        if (parts.length == 1) {
+            String p = parts[0].toUpperCase();
+            return p.length() >= 2 ? p.substring(0, 2) : p;
+        }
+        String first = parts[0].substring(0, 1).toUpperCase();
+        String second = parts[1].substring(0, 1).toUpperCase();
+        return first + second;
+    }
+
+    public static String formatBarcodeLabel(String raw) {
+        if (raw == null) return "";
+        String trimmed = raw.trim();
+        if (trimmed.length() == 13 && trimmed.matches("\\\\d+")) {
+            return trimmed.substring(0, 1) + " " + trimmed.substring(1, 7) + " " + trimmed.substring(7);
+        }
+        if (trimmed.length() >= 8 && trimmed.matches("\\\\d+")) {
+            return trimmed.replaceAll("(.{4})(?=.)", "$1 ");
+        }
+        return trimmed;
+    }
+
+    public static Intent buildCardIntent(Context context, String cardId) {
+        Intent intent = new Intent(
+            Intent.ACTION_VIEW,
+            Uri.parse("mescartes://card/" + Uri.encode(cardId)),
+            context,
+            MainActivity.class
+        );
+        intent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
+        return intent;
+    }
+
+    public static Intent buildOpenAppIntent(Context context) {
+        Intent intent = new Intent(context, MainActivity.class);
+        intent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
+        return intent;
+    }
+
+    public static PendingIntent activityPendingIntent(Context context, int requestCode, Intent intent) {
+        int flags = PendingIntent.FLAG_UPDATE_CURRENT;
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+            flags |= PendingIntent.FLAG_IMMUTABLE;
+        }
+        return PendingIntent.getActivity(context, requestCode, intent, flags);
+    }
+
+    public static Bitmap drawCardTile(
+        String primaryHex,
+        String secondaryHex,
+        String brandName,
+        int width,
+        int height,
+        float radius,
+        boolean showBarcodeGlyph
+    ) {
+        int c1 = parseColorSafe(primaryHex, Color.parseColor("#1E293B"));
+        int c2 = resolveSecondaryColor(secondaryHex, c1);
+
+        Bitmap bmp = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888);
+        Canvas canvas = new Canvas(bmp);
+        RectF rect = new RectF(1.5f, 1.5f, width - 1.5f, height - 1.5f);
+
+        Paint bgPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        bgPaint.setShader(new LinearGradient(0, 0, width, height, c1, c2, Shader.TileMode.CLAMP));
+        canvas.drawRoundRect(rect, radius, radius, bgPaint);
+
+        Paint sheen = new Paint(Paint.ANTI_ALIAS_FLAG);
+        sheen.setColor(Color.argb(26, 255, 255, 255));
+        canvas.drawCircle(width * 0.88f, height * 0.08f, width * 0.38f, sheen);
+
+        Paint border = new Paint(Paint.ANTI_ALIAS_FLAG);
+        border.setStyle(Paint.Style.STROKE);
+        border.setStrokeWidth(2f);
+        border.setColor(Color.argb(56, 255, 255, 255));
+        canvas.drawRoundRect(rect, radius, radius, border);
+
+        // Pastille monogramme blanche en haut a gauche
+        float pad = Math.round(width * 0.09f);
+        float badgeSize = Math.max(46f, Math.round(width * 0.27f));
+        float badgeRadius = Math.round(badgeSize * 0.28f);
+        RectF badgeRect = new RectF(pad, pad, pad + badgeSize, pad + badgeSize);
+
+        Paint badgeBg = new Paint(Paint.ANTI_ALIAS_FLAG);
+        badgeBg.setColor(Color.argb(245, 255, 255, 255));
+        canvas.drawRoundRect(badgeRect, badgeRadius, badgeRadius, badgeBg);
+
+        String initials = extractInitials(brandName);
+        Paint textPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        textPaint.setColor(c1);
+        textPaint.setTypeface(Typeface.create("sans-serif", Typeface.BOLD));
+        textPaint.setTextAlign(Paint.Align.CENTER);
+        textPaint.setTextSize(badgeSize * 0.44f);
+        Paint.FontMetrics fm = textPaint.getFontMetrics();
+        float textY = badgeRect.centerY() - (fm.ascent + fm.descent) / 2f;
+        canvas.drawText(initials, badgeRect.centerX(), textY, textPaint);
+
+        if (showBarcodeGlyph) {
+            Paint barPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+            barPaint.setColor(Color.argb(175, 255, 255, 255));
+            float bx = width - pad - 44f;
+            float by = pad + 8f;
+            float bh = 26f;
+            float[] widths = { 5f, 3f, 7f, 3f, 5f };
+            float[] gaps = { 4f, 5f, 3f, 5f, 0f };
+            for (int i = 0; i < widths.length; i++) {
+                canvas.drawRoundRect(new RectF(bx, by, bx + widths[i], by + bh), 2f, 2f, barPaint);
+                bx += widths[i] + gaps[i];
+            }
+        }
+
+        return bmp;
+    }
+
+    public static Bitmap drawFullCardBackground(
+        String primaryHex,
+        String secondaryHex,
+        int width,
+        int height,
+        float radius
+    ) {
+        int c1 = parseColorSafe(primaryHex, Color.parseColor("#1E293B"));
+        int c2 = resolveSecondaryColor(secondaryHex, c1);
+
+        Bitmap bmp = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888);
+        Canvas canvas = new Canvas(bmp);
+        RectF rect = new RectF(1.5f, 1.5f, width - 1.5f, height - 1.5f);
+
+        Paint bgPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        bgPaint.setShader(new LinearGradient(0, 0, width, height, c1, c2, Shader.TileMode.CLAMP));
+        canvas.drawRoundRect(rect, radius, radius, bgPaint);
+
+        Paint sheen = new Paint(Paint.ANTI_ALIAS_FLAG);
+        sheen.setColor(Color.argb(24, 255, 255, 255));
+        canvas.drawCircle(width * 0.90f, height * 0.08f, width * 0.24f, sheen);
+
+        Paint border = new Paint(Paint.ANTI_ALIAS_FLAG);
+        border.setStyle(Paint.Style.STROKE);
+        border.setStrokeWidth(2f);
+        border.setColor(Color.argb(56, 255, 255, 255));
+        canvas.drawRoundRect(rect, radius, radius, border);
+
+        return bmp;
+    }
+
+    public static Bitmap drawMonogramBadge(
+        String primaryHex,
+        String secondaryHex,
+        String brandName,
+        boolean whiteSurface
+    ) {
+        int size = 96;
+        int c1 = parseColorSafe(primaryHex, Color.parseColor("#1E293B"));
+        int c2 = resolveSecondaryColor(secondaryHex, c1);
+
+        Bitmap bmp = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888);
+        Canvas canvas = new Canvas(bmp);
+        RectF rect = new RectF(2f, 2f, size - 2f, size - 2f);
+        float radius = 26f;
+
+        Paint bg = new Paint(Paint.ANTI_ALIAS_FLAG);
+        if (whiteSurface) {
+            bg.setColor(Color.argb(245, 255, 255, 255));
+        } else {
+            bg.setShader(new LinearGradient(0, 0, size, size, c1, c2, Shader.TileMode.CLAMP));
+        }
+        canvas.drawRoundRect(rect, radius, radius, bg);
+
+        Paint textPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        textPaint.setColor(whiteSurface ? c1 : Color.WHITE);
+        textPaint.setTypeface(Typeface.create("sans-serif", Typeface.BOLD));
+        textPaint.setTextAlign(Paint.Align.CENTER);
+        textPaint.setTextSize(38f);
+        Paint.FontMetrics fm = textPaint.getFontMetrics();
+        float textY = rect.centerY() - (fm.ascent + fm.descent) / 2f;
+        canvas.drawText(extractInitials(brandName), rect.centerX(), textY, textPaint);
+
+        return bmp;
+    }
+
+    public static JSONObject pickMainCard(JSONArray cards, int offset) {
+        if (cards == null || cards.length() == 0) return null;
+        if (offset > 0 && cards.length() > 1) {
+            return cards.optJSONObject(offset % cards.length());
+        }
+        for (int i = 0; i < cards.length(); i++) {
+            JSONObject candidate = cards.optJSONObject(i);
+            if (candidate != null && candidate.optBoolean("isMainWidgetCard", false)) {
+                return candidate;
+            }
+        }
+        return cards.optJSONObject(0);
+    }
+}
+`,
+    'utf8'
+  );
+
+  // Widget 1 Provider : Porte-Cartes Rapide (4x2)
+  fs.writeFileSync(
+    path.join(javaDir, 'MesCartesQuickWidgetProvider.java'),
+    `package com.famille.mescartes;
+
+import android.appwidget.AppWidgetManager;
+import android.appwidget.AppWidgetProvider;
+import android.content.Context;
+import android.content.Intent;
 import android.view.View;
 import android.widget.RemoteViews;
 import org.json.JSONArray;
 import org.json.JSONObject;
 
 public class MesCartesQuickWidgetProvider extends AppWidgetProvider {
-
-    private static final String PREFS_NAME = "CapacitorStorage";
-    private static final String WIDGET_PAYLOAD_KEY = "mescartes_widget_payload";
 
     @Override
     public void onUpdate(Context context, AppWidgetManager appWidgetManager, int[] appWidgetIds) {
@@ -736,128 +1451,65 @@ public class MesCartesQuickWidgetProvider extends AppWidgetProvider {
     public static void updateAppWidget(Context context, AppWidgetManager appWidgetManager, int appWidgetId) {
         RemoteViews views = new RemoteViews(context.getPackageName(), R.layout.widget_quick_cards);
 
-        Intent openAppIntent = new Intent(context, MainActivity.class);
-        openAppIntent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
+        Intent openAppIntent = WidgetCardArt.buildOpenAppIntent(context);
         views.setOnClickPendingIntent(
             R.id.quick_open_wallet,
-            createPendingIntent(context, 1000 + appWidgetId, openAppIntent)
+            WidgetCardArt.activityPendingIntent(context, 1000 + appWidgetId, openAppIntent)
         );
 
-        SharedPreferences prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
-        String rawJson = prefs.getString(WIDGET_PAYLOAD_KEY, "[]");
-
+        JSONArray cards = WidgetCardArt.loadCards(context);
         int[] slotIds = { R.id.quick_slot_1, R.id.quick_slot_2, R.id.quick_slot_3 };
         int[] bgIds = { R.id.quick_slot_1_bg, R.id.quick_slot_2_bg, R.id.quick_slot_3_bg };
         int[] titleIds = { R.id.quick_slot_1_title, R.id.quick_slot_2_title, R.id.quick_slot_3_title };
         int[] subIds = { R.id.quick_slot_1_sub, R.id.quick_slot_2_sub, R.id.quick_slot_3_sub };
 
-        try {
-            JSONArray cards = new JSONArray(rawJson);
-            for (int i = 0; i < 3; i++) {
-                if (i < cards.length()) {
-                    JSONObject card = cards.getJSONObject(i);
-                    String cardId = card.optString("id", "");
-                    String brandName = card.optString("brandName", "Carte");
-                    String customName = card.optString("customName", brandName);
-                    String colorHex = card.optString("primaryColor", "#2563EB");
+        for (int i = 0; i < 3; i++) {
+            JSONObject card = cards.optJSONObject(i);
+            if (card != null) {
+                String cardId = card.optString("id", "");
+                String brandName = card.optString("brandName", "Carte");
+                String customName = card.optString("customName", brandName);
+                String primaryHex = card.optString("primaryColor", "#1E293B");
+                String secondaryHex = card.optString("secondaryColor", "");
 
-                    views.setViewVisibility(slotIds[i], View.VISIBLE);
-                    views.setTextViewText(titleIds[i], customName);
-                    views.setTextViewText(subIds[i], brandName);
-                    views.setImageViewBitmap(bgIds[i], drawRoundedCardBitmap(colorHex));
+                views.setViewVisibility(slotIds[i], View.VISIBLE);
+                views.setTextViewText(titleIds[i], customName);
+                views.setTextViewText(subIds[i], brandName);
+                views.setImageViewBitmap(
+                    bgIds[i],
+                    WidgetCardArt.drawCardTile(primaryHex, secondaryHex, brandName, 260, 290, 38f, false)
+                );
 
-                    Intent cardIntent = new Intent(
-                        Intent.ACTION_VIEW,
-                        Uri.parse("mescartes://card/" + Uri.encode(cardId)),
-                        context,
-                        MainActivity.class
-                    );
-                    cardIntent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
-                    views.setOnClickPendingIntent(
-                        slotIds[i],
-                        createPendingIntent(context, 2000 + (appWidgetId * 10) + i, cardIntent)
-                    );
-                } else if (cards.length() == 0 && i == 0) {
-                    views.setViewVisibility(slotIds[i], View.VISIBLE);
-                    views.setTextViewText(titleIds[i], "Ajouter une carte");
-                    views.setTextViewText(subIds[i], "Ouvrir le portefeuille");
-                    views.setImageViewBitmap(bgIds[i], drawRoundedCardBitmap("#2563EB"));
-                    views.setOnClickPendingIntent(
-                        slotIds[i],
-                        createPendingIntent(context, 3000 + appWidgetId, openAppIntent)
-                    );
-                } else {
-                    views.setViewVisibility(slotIds[i], View.GONE);
-                }
+                Intent cardIntent = WidgetCardArt.buildCardIntent(context, cardId);
+                views.setOnClickPendingIntent(
+                    slotIds[i],
+                    WidgetCardArt.activityPendingIntent(context, 2000 + (appWidgetId * 10) + i, cardIntent)
+                );
+            } else if (cards.length() == 0 && i == 0) {
+                views.setViewVisibility(slotIds[i], View.VISIBLE);
+                views.setTextViewText(titleIds[i], "Ajouter une carte");
+                views.setTextViewText(subIds[i], "Ouvrir Mes Cartes");
+                views.setImageViewBitmap(
+                    bgIds[i],
+                    WidgetCardArt.drawCardTile("#1E293B", "#0F172A", "Mes Cartes", 260, 290, 38f, false)
+                );
+                views.setOnClickPendingIntent(
+                    slotIds[i],
+                    WidgetCardArt.activityPendingIntent(context, 3000 + appWidgetId, openAppIntent)
+                );
+            } else {
+                views.setViewVisibility(slotIds[i], View.GONE);
             }
-        } catch (Exception e) {
-            views.setViewVisibility(slotIds[0], View.VISIBLE);
-            views.setTextViewText(titleIds[0], "Mes Cartes");
-            views.setTextViewText(subIds[0], "Ouvrir");
-            views.setImageViewBitmap(bgIds[0], drawRoundedCardBitmap("#2563EB"));
-            views.setOnClickPendingIntent(
-                slotIds[0],
-                createPendingIntent(context, 4000 + appWidgetId, openAppIntent)
-            );
-            views.setViewVisibility(slotIds[1], View.GONE);
-            views.setViewVisibility(slotIds[2], View.GONE);
         }
 
         appWidgetManager.updateAppWidget(appWidgetId, views);
-    }
-
-    private static Bitmap drawRoundedCardBitmap(String hex) {
-        int baseColor;
-        try {
-            baseColor = Color.parseColor(hex);
-        } catch (IllegalArgumentException e) {
-            baseColor = Color.parseColor("#2563EB");
-        }
-        int darkerColor = Color.rgb(
-            Math.max(0, (int) (Color.red(baseColor) * 0.58)),
-            Math.max(0, (int) (Color.green(baseColor) * 0.58)),
-            Math.max(0, (int) (Color.blue(baseColor) * 0.58))
-        );
-
-        int w = 360;
-        int h = 220;
-        float radius = 38f;
-        Bitmap bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
-        Canvas canvas = new Canvas(bmp);
-
-        Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
-        paint.setShader(new LinearGradient(0, 0, w, h, baseColor, darkerColor, Shader.TileMode.CLAMP));
-        RectF rect = new RectF(2f, 2f, w - 2f, h - 2f);
-        canvas.drawRoundRect(rect, radius, radius, paint);
-
-        // Reflet subtil en haut a droite
-        Paint gloss = new Paint(Paint.ANTI_ALIAS_FLAG);
-        gloss.setColor(Color.argb(34, 255, 255, 255));
-        canvas.drawCircle(w * 0.85f, h * 0.12f, w * 0.34f, gloss);
-
-        // Bordure legere
-        Paint stroke = new Paint(Paint.ANTI_ALIAS_FLAG);
-        stroke.setStyle(Paint.Style.STROKE);
-        stroke.setStrokeWidth(2.5f);
-        stroke.setColor(Color.argb(72, 255, 255, 255));
-        canvas.drawRoundRect(rect, radius, radius, stroke);
-
-        return bmp;
-    }
-
-    private static PendingIntent createPendingIntent(Context context, int requestCode, Intent intent) {
-        int flags = PendingIntent.FLAG_UPDATE_CURRENT;
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-            flags |= PendingIntent.FLAG_IMMUTABLE;
-        }
-        return PendingIntent.getActivity(context, requestCode, intent, flags);
     }
 }
 `,
     'utf8'
   );
 
-  // Java Provider 2 : MesCartesBarcodeWidgetProvider avec pastille couleur + code-barres haute resolution
+  // Widget 2 Provider : Carte Caisse Directe (4x2 aux couleurs de l'enseigne + bouton suivant)
   fs.writeFileSync(
     path.join(javaDir, 'MesCartesBarcodeWidgetProvider.java'),
     `package com.famille.mescartes;
@@ -869,23 +1521,41 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.graphics.Bitmap;
-import android.graphics.Canvas;
 import android.graphics.Color;
-import android.graphics.Paint;
-import android.net.Uri;
 import android.os.Build;
 import android.view.View;
 import android.widget.RemoteViews;
 import com.google.zxing.BarcodeFormat;
+import com.google.zxing.EncodeHintType;
 import com.google.zxing.MultiFormatWriter;
 import com.google.zxing.common.BitMatrix;
+import java.util.EnumMap;
+import java.util.Map;
 import org.json.JSONArray;
 import org.json.JSONObject;
 
 public class MesCartesBarcodeWidgetProvider extends AppWidgetProvider {
 
-    private static final String PREFS_NAME = "CapacitorStorage";
-    private static final String WIDGET_PAYLOAD_KEY = "mescartes_widget_payload";
+    public static final String ACTION_NEXT_CARD = "com.famille.mescartes.ACTION_NEXT_BARCODE_CARD";
+    private static final String OFFSET_PREFS = "mescartes_widget_offsets";
+
+    @Override
+    public void onReceive(Context context, Intent intent) {
+        super.onReceive(context, intent);
+        if (ACTION_NEXT_CARD.equals(intent.getAction())) {
+            int widgetId = intent.getIntExtra(
+                AppWidgetManager.EXTRA_APPWIDGET_ID,
+                AppWidgetManager.INVALID_APPWIDGET_ID
+            );
+            if (widgetId != AppWidgetManager.INVALID_APPWIDGET_ID) {
+                SharedPreferences prefs = context.getSharedPreferences(OFFSET_PREFS, Context.MODE_PRIVATE);
+                int current = prefs.getInt("idx_" + widgetId, 0);
+                prefs.edit().putInt("idx_" + widgetId, current + 1).apply();
+                AppWidgetManager manager = AppWidgetManager.getInstance(context);
+                updateAppWidget(context, manager, widgetId);
+            }
+        }
+    }
 
     @Override
     public void onUpdate(Context context, AppWidgetManager appWidgetManager, int[] appWidgetIds) {
@@ -896,117 +1566,110 @@ public class MesCartesBarcodeWidgetProvider extends AppWidgetProvider {
 
     public static void updateAppWidget(Context context, AppWidgetManager appWidgetManager, int appWidgetId) {
         RemoteViews views = new RemoteViews(context.getPackageName(), R.layout.widget_barcode_direct);
+        Intent openAppIntent = WidgetCardArt.buildOpenAppIntent(context);
+        JSONArray cards = WidgetCardArt.loadCards(context);
 
-        Intent openAppIntent = new Intent(context, MainActivity.class);
-        openAppIntent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
+        SharedPreferences offsetPrefs = context.getSharedPreferences(OFFSET_PREFS, Context.MODE_PRIVATE);
+        int offset = offsetPrefs.getInt("idx_" + appWidgetId, 0);
+        JSONObject selected = WidgetCardArt.pickMainCard(cards, offset);
 
-        SharedPreferences prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
-        String rawJson = prefs.getString(WIDGET_PAYLOAD_KEY, "[]");
+        if (selected != null) {
+            String cardId = selected.optString("id", "");
+            String brandName = selected.optString("brandName", "Mes Cartes");
+            String customName = selected.optString("customName", brandName);
+            String primaryHex = selected.optString("primaryColor", "#1E293B");
+            String secondaryHex = selected.optString("secondaryColor", "");
+            String barcodeValue = selected.optString("barcodeValue", "");
+            String formatStr = selected.optString("barcodeFormat", "CODE_128");
 
-        try {
-            JSONArray cards = new JSONArray(rawJson);
-            JSONObject selected = null;
-            for (int i = 0; i < cards.length(); i++) {
-                JSONObject candidate = cards.getJSONObject(i);
-                if (candidate.optBoolean("isMainWidgetCard", false)) {
-                    selected = candidate;
-                    break;
-                }
+            views.setImageViewBitmap(
+                R.id.barcode_widget_bg,
+                WidgetCardArt.drawFullCardBackground(primaryHex, secondaryHex, 840, 420, 48f)
+            );
+            views.setImageViewBitmap(
+                R.id.barcode_widget_badge,
+                WidgetCardArt.drawMonogramBadge(primaryHex, secondaryHex, brandName, true)
+            );
+            views.setTextViewText(R.id.barcode_widget_title, customName);
+            views.setTextViewText(R.id.barcode_widget_brand, brandName);
+            views.setTextViewText(
+                R.id.barcode_widget_number,
+                WidgetCardArt.formatBarcodeLabel(barcodeValue)
+            );
+
+            Bitmap bmp = renderBarcodeBitmap(barcodeValue, formatStr);
+            if (bmp != null) {
+                views.setViewVisibility(R.id.barcode_widget_image, View.VISIBLE);
+                views.setImageViewBitmap(R.id.barcode_widget_image, bmp);
+            } else {
+                views.setViewVisibility(R.id.barcode_widget_image, View.GONE);
             }
-            if (selected == null && cards.length() > 0) {
-                selected = cards.getJSONObject(0);
-            }
 
-            if (selected != null) {
-                String cardId = selected.optString("id", "");
-                String brandName = selected.optString("brandName", "Mes Cartes");
-                String customName = selected.optString("customName", brandName);
-                String colorHex = selected.optString("primaryColor", "#2563EB");
-                String barcodeValue = selected.optString("barcodeValue", "");
-                String formatStr = selected.optString("barcodeFormat", "CODE_128");
-
-                views.setTextViewText(R.id.barcode_widget_title, customName);
-                views.setTextViewText(R.id.barcode_widget_brand, brandName);
-                views.setTextViewText(R.id.barcode_widget_number, barcodeValue);
-                views.setImageViewBitmap(R.id.barcode_widget_accent, drawDotBitmap(colorHex));
-
-                Bitmap bmp = renderBarcodeBitmap(barcodeValue, formatStr);
-                if (bmp != null) {
-                    views.setViewVisibility(R.id.barcode_widget_image, View.VISIBLE);
-                    views.setImageViewBitmap(R.id.barcode_widget_image, bmp);
-                } else {
-                    views.setViewVisibility(R.id.barcode_widget_image, View.GONE);
+            if (cards.length() > 1) {
+                views.setViewVisibility(R.id.barcode_widget_next, View.VISIBLE);
+                Intent nextIntent = new Intent(context, MesCartesBarcodeWidgetProvider.class);
+                nextIntent.setAction(ACTION_NEXT_CARD);
+                nextIntent.putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, appWidgetId);
+                int flags = PendingIntent.FLAG_UPDATE_CURRENT;
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                    flags |= PendingIntent.FLAG_IMMUTABLE;
                 }
-
-                Intent cardIntent = new Intent(
-                    Intent.ACTION_VIEW,
-                    Uri.parse("mescartes://card/" + Uri.encode(cardId)),
-                    context,
-                    MainActivity.class
-                );
-                cardIntent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
                 views.setOnClickPendingIntent(
-                    R.id.barcode_widget_root,
-                    createPendingIntent(context, 5000 + appWidgetId, cardIntent)
+                    R.id.barcode_widget_next,
+                    PendingIntent.getBroadcast(context, 6000 + appWidgetId, nextIntent, flags)
                 );
             } else {
-                views.setTextViewText(R.id.barcode_widget_title, "Carte Favorite Directe");
-                views.setTextViewText(R.id.barcode_widget_brand, "Mes Cartes");
-                views.setTextViewText(R.id.barcode_widget_number, "Epinglez une carte dans Parametres");
-                views.setImageViewBitmap(R.id.barcode_widget_accent, drawDotBitmap("#2563EB"));
-                views.setViewVisibility(R.id.barcode_widget_image, View.GONE);
-                views.setOnClickPendingIntent(
-                    R.id.barcode_widget_root,
-                    createPendingIntent(context, 5500 + appWidgetId, openAppIntent)
-                );
+                views.setViewVisibility(R.id.barcode_widget_next, View.GONE);
             }
-        } catch (Exception e) {
-            views.setTextViewText(R.id.barcode_widget_title, "Mes Cartes");
-            views.setTextViewText(R.id.barcode_widget_number, "Appuyez pour ouvrir");
-            views.setImageViewBitmap(R.id.barcode_widget_accent, drawDotBitmap("#2563EB"));
-            views.setViewVisibility(R.id.barcode_widget_image, View.GONE);
+
             views.setOnClickPendingIntent(
                 R.id.barcode_widget_root,
-                createPendingIntent(context, 5800 + appWidgetId, openAppIntent)
+                WidgetCardArt.activityPendingIntent(
+                    context,
+                    5000 + appWidgetId,
+                    WidgetCardArt.buildCardIntent(context, cardId)
+                )
+            );
+        } else {
+            views.setImageViewBitmap(
+                R.id.barcode_widget_bg,
+                WidgetCardArt.drawFullCardBackground("#1E293B", "#0F172A", 840, 420, 48f)
+            );
+            views.setImageViewBitmap(
+                R.id.barcode_widget_badge,
+                WidgetCardArt.drawMonogramBadge("#1E293B", "#0F172A", "MC", true)
+            );
+            views.setTextViewText(R.id.barcode_widget_title, "Carte Caisse Directe");
+            views.setTextViewText(R.id.barcode_widget_brand, "Mes Cartes");
+            views.setTextViewText(R.id.barcode_widget_number, "Ajoutez ou epinglez une carte");
+            views.setViewVisibility(R.id.barcode_widget_image, View.GONE);
+            views.setViewVisibility(R.id.barcode_widget_next, View.GONE);
+            views.setOnClickPendingIntent(
+                R.id.barcode_widget_root,
+                WidgetCardArt.activityPendingIntent(context, 5500 + appWidgetId, openAppIntent)
             );
         }
 
         appWidgetManager.updateAppWidget(appWidgetId, views);
     }
 
-    private static Bitmap drawDotBitmap(String hex) {
-        int color;
-        try {
-            color = Color.parseColor(hex);
-        } catch (IllegalArgumentException e) {
-            color = Color.parseColor("#2563EB");
-        }
-        Bitmap bmp = Bitmap.createBitmap(42, 42, Bitmap.Config.ARGB_8888);
-        Canvas canvas = new Canvas(bmp);
-        Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
-        p.setColor(color);
-        canvas.drawCircle(21f, 21f, 18f, p);
-        p.setStyle(Paint.Style.STROKE);
-        p.setStrokeWidth(3f);
-        p.setColor(Color.argb(140, 255, 255, 255));
-        canvas.drawCircle(21f, 21f, 18f, p);
-        return bmp;
-    }
-
     private static Bitmap renderBarcodeBitmap(String value, String formatStr) {
         if (value == null || value.trim().isEmpty()) return null;
         BarcodeFormat format = mapFormat(formatStr);
         boolean is2d = format == BarcodeFormat.QR_CODE || format == BarcodeFormat.DATA_MATRIX;
-        int width = is2d ? 360 : 800;
-        int height = is2d ? 360 : 200;
+        int width = is2d ? 360 : 820;
+        int height = is2d ? 360 : 190;
+
+        Map<EncodeHintType, Object> hints = new EnumMap<>(EncodeHintType.class);
+        hints.put(EncodeHintType.MARGIN, 1);
 
         MultiFormatWriter writer = new MultiFormatWriter();
         BitMatrix matrix;
         try {
-            matrix = writer.encode(value, format, width, height);
+            matrix = writer.encode(value, format, width, height, hints);
         } catch (Exception firstError) {
             try {
-                matrix = writer.encode(value, BarcodeFormat.CODE_128, 800, 200);
+                matrix = writer.encode(value, BarcodeFormat.CODE_128, 820, 190, hints);
             } catch (Exception secondError) {
                 return null;
             }
@@ -1047,20 +1710,168 @@ public class MesCartesBarcodeWidgetProvider extends AppWidgetProvider {
                 return BarcodeFormat.CODE_128;
         }
     }
+}
+`,
+    'utf8'
+  );
 
-    private static PendingIntent createPendingIntent(Context context, int requestCode, Intent intent) {
-        int flags = PendingIntent.FLAG_UPDATE_CURRENT;
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-            flags |= PendingIntent.FLAG_IMMUTABLE;
+  // Widget 3 Provider : Mini Carte Express (2x2)
+  fs.writeFileSync(
+    path.join(javaDir, 'MesCartesMiniWidgetProvider.java'),
+    `package com.famille.mescartes;
+
+import android.appwidget.AppWidgetManager;
+import android.appwidget.AppWidgetProvider;
+import android.content.Context;
+import android.widget.RemoteViews;
+import org.json.JSONArray;
+import org.json.JSONObject;
+
+public class MesCartesMiniWidgetProvider extends AppWidgetProvider {
+
+    @Override
+    public void onUpdate(Context context, AppWidgetManager appWidgetManager, int[] appWidgetIds) {
+        for (int appWidgetId : appWidgetIds) {
+            updateAppWidget(context, appWidgetManager, appWidgetId);
         }
-        return PendingIntent.getActivity(context, requestCode, intent, flags);
+    }
+
+    public static void updateAppWidget(Context context, AppWidgetManager appWidgetManager, int appWidgetId) {
+        RemoteViews views = new RemoteViews(context.getPackageName(), R.layout.widget_mini_card);
+        JSONArray cards = WidgetCardArt.loadCards(context);
+        JSONObject main = WidgetCardArt.pickMainCard(cards, 0);
+
+        if (main != null) {
+            String cardId = main.optString("id", "");
+            String brandName = main.optString("brandName", "Mes Cartes");
+            String customName = main.optString("customName", brandName);
+            String primaryHex = main.optString("primaryColor", "#1E293B");
+            String secondaryHex = main.optString("secondaryColor", "");
+
+            views.setImageViewBitmap(
+                R.id.mini_widget_bg,
+                WidgetCardArt.drawCardTile(primaryHex, secondaryHex, brandName, 360, 360, 52f, true)
+            );
+            views.setTextViewText(R.id.mini_widget_title, customName);
+            views.setTextViewText(R.id.mini_widget_sub, brandName);
+            views.setOnClickPendingIntent(
+                R.id.mini_widget_root,
+                WidgetCardArt.activityPendingIntent(
+                    context,
+                    7000 + appWidgetId,
+                    WidgetCardArt.buildCardIntent(context, cardId)
+                )
+            );
+        } else {
+            views.setImageViewBitmap(
+                R.id.mini_widget_bg,
+                WidgetCardArt.drawCardTile("#1E293B", "#0F172A", "Mes Cartes", 360, 360, 52f, true)
+            );
+            views.setTextViewText(R.id.mini_widget_title, "Mes Cartes");
+            views.setTextViewText(R.id.mini_widget_sub, "Appuyer pour ouvrir");
+            views.setOnClickPendingIntent(
+                R.id.mini_widget_root,
+                WidgetCardArt.activityPendingIntent(
+                    context,
+                    7500 + appWidgetId,
+                    WidgetCardArt.buildOpenAppIntent(context)
+                )
+            );
+        }
+
+        appWidgetManager.updateAppWidget(appWidgetId, views);
     }
 }
 `,
     'utf8'
   );
 
-  // Plugin Capacitor natif pour rafraichir instantanement les widgets depuis le code JS
+  // Widget 4 Provider : Liste Express (4x3 adaptatif, 4 cartes)
+  fs.writeFileSync(
+    path.join(javaDir, 'MesCartesListWidgetProvider.java'),
+    `package com.famille.mescartes;
+
+import android.appwidget.AppWidgetManager;
+import android.appwidget.AppWidgetProvider;
+import android.content.Context;
+import android.content.Intent;
+import android.view.View;
+import android.widget.RemoteViews;
+import org.json.JSONArray;
+import org.json.JSONObject;
+
+public class MesCartesListWidgetProvider extends AppWidgetProvider {
+
+    @Override
+    public void onUpdate(Context context, AppWidgetManager appWidgetManager, int[] appWidgetIds) {
+        for (int appWidgetId : appWidgetIds) {
+            updateAppWidget(context, appWidgetManager, appWidgetId);
+        }
+    }
+
+    public static void updateAppWidget(Context context, AppWidgetManager appWidgetManager, int appWidgetId) {
+        RemoteViews views = new RemoteViews(context.getPackageName(), R.layout.widget_list_cards);
+        Intent openAppIntent = WidgetCardArt.buildOpenAppIntent(context);
+        views.setOnClickPendingIntent(
+            R.id.list_open_wallet,
+            WidgetCardArt.activityPendingIntent(context, 8000 + appWidgetId, openAppIntent)
+        );
+
+        JSONArray cards = WidgetCardArt.loadCards(context);
+        int[] rowIds = { R.id.list_row_1, R.id.list_row_2, R.id.list_row_3, R.id.list_row_4 };
+        int[] badgeIds = { R.id.list_row_1_badge, R.id.list_row_2_badge, R.id.list_row_3_badge, R.id.list_row_4_badge };
+        int[] titleIds = { R.id.list_row_1_title, R.id.list_row_2_title, R.id.list_row_3_title, R.id.list_row_4_title };
+        int[] subIds = { R.id.list_row_1_sub, R.id.list_row_2_sub, R.id.list_row_3_sub, R.id.list_row_4_sub };
+
+        for (int i = 0; i < 4; i++) {
+            JSONObject card = cards.optJSONObject(i);
+            if (card != null) {
+                String cardId = card.optString("id", "");
+                String brandName = card.optString("brandName", "Carte");
+                String customName = card.optString("customName", brandName);
+                String primaryHex = card.optString("primaryColor", "#1E293B");
+                String secondaryHex = card.optString("secondaryColor", "");
+
+                views.setViewVisibility(rowIds[i], View.VISIBLE);
+                views.setImageViewBitmap(
+                    badgeIds[i],
+                    WidgetCardArt.drawMonogramBadge(primaryHex, secondaryHex, brandName, false)
+                );
+                views.setTextViewText(titleIds[i], customName);
+                views.setTextViewText(subIds[i], brandName);
+                views.setOnClickPendingIntent(
+                    rowIds[i],
+                    WidgetCardArt.activityPendingIntent(
+                        context,
+                        8100 + (appWidgetId * 10) + i,
+                        WidgetCardArt.buildCardIntent(context, cardId)
+                    )
+                );
+            } else if (cards.length() == 0 && i == 0) {
+                views.setViewVisibility(rowIds[i], View.VISIBLE);
+                views.setImageViewBitmap(
+                    badgeIds[i],
+                    WidgetCardArt.drawMonogramBadge("#1E293B", "#0F172A", "MC", false)
+                );
+                views.setTextViewText(titleIds[i], "Ajouter une carte");
+                views.setTextViewText(subIds[i], "Touchez pour ouvrir le portefeuille");
+                views.setOnClickPendingIntent(
+                    rowIds[i],
+                    WidgetCardArt.activityPendingIntent(context, 8500 + appWidgetId, openAppIntent)
+                );
+            } else {
+                views.setViewVisibility(rowIds[i], View.GONE);
+            }
+        }
+
+        appWidgetManager.updateAppWidget(appWidgetId, views);
+    }
+}
+`,
+    'utf8'
+  );
+
+  // Plugin Capacitor natif : rafraichit les 4 widgets et permet de tester la notification de Noel
   fs.writeFileSync(
     path.join(javaDir, 'WidgetBridgePlugin.java'),
     `package com.famille.mescartes;
@@ -1068,6 +1879,7 @@ public class MesCartesBarcodeWidgetProvider extends AppWidgetProvider {
 import android.appwidget.AppWidgetManager;
 import android.content.ComponentName;
 import android.content.Context;
+import com.getcapacitor.JSObject;
 import com.getcapacitor.Plugin;
 import com.getcapacitor.PluginCall;
 import com.getcapacitor.PluginMethod;
@@ -1081,21 +1893,31 @@ public class WidgetBridgePlugin extends Plugin {
         Context context = getContext();
         AppWidgetManager manager = AppWidgetManager.getInstance(context);
 
-        int[] quickIds = manager.getAppWidgetIds(
-            new ComponentName(context, MesCartesQuickWidgetProvider.class)
-        );
-        for (int id : quickIds) {
+        for (int id : manager.getAppWidgetIds(new ComponentName(context, MesCartesQuickWidgetProvider.class))) {
             MesCartesQuickWidgetProvider.updateAppWidget(context, manager, id);
         }
-
-        int[] barcodeIds = manager.getAppWidgetIds(
-            new ComponentName(context, MesCartesBarcodeWidgetProvider.class)
-        );
-        for (int id : barcodeIds) {
+        for (int id : manager.getAppWidgetIds(new ComponentName(context, MesCartesBarcodeWidgetProvider.class))) {
             MesCartesBarcodeWidgetProvider.updateAppWidget(context, manager, id);
+        }
+        for (int id : manager.getAppWidgetIds(new ComponentName(context, MesCartesMiniWidgetProvider.class))) {
+            MesCartesMiniWidgetProvider.updateAppWidget(context, manager, id);
+        }
+        for (int id : manager.getAppWidgetIds(new ComponentName(context, MesCartesListWidgetProvider.class))) {
+            MesCartesListWidgetProvider.updateAppWidget(context, manager, id);
         }
 
         call.resolve();
+    }
+
+    @PluginMethod
+    public void triggerChristmasPreviewNotification(PluginCall call) {
+        boolean sent = ChristmasNotificationReceiver.showNotificationNow(getContext());
+        JSObject res = new JSObject();
+        res.put("sent", sent);
+        if (!sent) {
+            res.put("reason", "permission");
+        }
+        call.resolve(res);
     }
 }
 `,
@@ -1711,50 +2533,57 @@ public class ChristmasNotificationReceiver extends BroadcastReceiver {
     @Override
     public void onReceive(Context context, Intent intent) {
         try {
-            NotificationManager nm = (NotificationManager) context.getSystemService(Context.NOTIFICATION_SERVICE);
-            if (nm == null) return;
-
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                NotificationChannel channel = new NotificationChannel(
-                    CHANNEL_ID,
-                    "Message de Noël",
-                    NotificationManager.IMPORTANCE_DEFAULT
-                );
-                channel.setDescription("Notification spéciale du 25 décembre");
-                nm.createNotificationChannel(channel);
-            }
-
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
-                && context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)
-                    != PackageManager.PERMISSION_GRANTED) {
+            if (!ChristmasNotificationReceiver.showNotificationNow(context)) {
                 ChristmasAlarmScheduler.scheduleForNextYear(context);
                 return;
             }
-
-            Intent openIntent = new Intent(context, MainActivity.class);
-            openIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
-            PendingIntent contentIntent = PendingIntent.getActivity(
-                context,
-                NOTIFICATION_ID,
-                openIntent,
-                PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
-            );
-
-            NotificationCompat.Builder builder = new NotificationCompat.Builder(context, CHANNEL_ID)
-                .setSmallIcon(R.drawable.ic_qs_tile_cards)
-                .setContentTitle("Joyeux Noël Papa")
-                .setContentText("Un petit mot de Louis vous attend dans Mes Cartes.")
-                .setStyle(new NotificationCompat.BigTextStyle().bigText(
-                    "Un petit mot de Louis vous attend dans Mes Cartes. Appuyez ici pour l'ouvrir."
-                ))
-                .setPriority(NotificationCompat.PRIORITY_DEFAULT)
-                .setAutoCancel(true)
-                .setContentIntent(contentIntent);
-
-            nm.notify(NOTIFICATION_ID, builder.build());
         } finally {
             ChristmasAlarmScheduler.scheduleForNextYear(context);
         }
+    }
+
+    public static boolean showNotificationNow(Context context) {
+        NotificationManager nm = (NotificationManager) context.getSystemService(Context.NOTIFICATION_SERVICE);
+        if (nm == null) return false;
+
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            NotificationChannel channel = new NotificationChannel(
+                CHANNEL_ID,
+                "Message de Noël",
+                NotificationManager.IMPORTANCE_DEFAULT
+            );
+            channel.setDescription("Notification spéciale du 25 décembre");
+            nm.createNotificationChannel(channel);
+        }
+
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
+            && context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)
+                != PackageManager.PERMISSION_GRANTED) {
+            return false;
+        }
+
+        Intent openIntent = new Intent(context, MainActivity.class);
+        openIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
+        PendingIntent contentIntent = PendingIntent.getActivity(
+            context,
+            NOTIFICATION_ID,
+            openIntent,
+            PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
+        );
+
+        NotificationCompat.Builder builder = new NotificationCompat.Builder(context, CHANNEL_ID)
+            .setSmallIcon(R.drawable.ic_qs_tile_cards)
+            .setContentTitle("Joyeux Noël Papa")
+            .setContentText("Un petit mot de Louis vous attend dans Mes Cartes.")
+            .setStyle(new NotificationCompat.BigTextStyle().bigText(
+                "Un petit mot de Louis vous attend dans Mes Cartes. Appuyez ici pour l'ouvrir."
+            ))
+            .setPriority(NotificationCompat.PRIORITY_DEFAULT)
+            .setAutoCancel(true)
+            .setContentIntent(contentIntent);
+
+        nm.notify(NOTIFICATION_ID, builder.build());
+        return true;
     }
 }
 `,

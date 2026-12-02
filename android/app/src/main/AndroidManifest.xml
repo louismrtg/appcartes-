@@ -69,10 +69,35 @@
             android:label="@string/widget_barcode_name">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <action android:name="com.famille.mescartes.ACTION_NEXT_BARCODE_CARD" />
             </intent-filter>
             <meta-data
                 android:name="android.appwidget.provider"
                 android:resource="@xml/mes_cartes_barcode_widget_info" />
+        </receiver>
+
+        <receiver
+            android:name=".MesCartesMiniWidgetProvider"
+            android:exported="true"
+            android:label="@string/widget_mini_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/mes_cartes_mini_widget_info" />
+        </receiver>
+
+        <receiver
+            android:name=".MesCartesListWidgetProvider"
+            android:exported="true"
+            android:label="@string/widget_list_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/mes_cartes_list_widget_info" />
         </receiver>
     
         <receiver
