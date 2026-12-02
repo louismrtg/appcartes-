@@ -1,9 +1,9 @@
 {
-  "version": "2.7.0",
-  "tagName": "v2.7.0",
-  "nativeVersion": 5,
-  "notes": "Refonte intégrale de 4 widgets Android adaptatifs clair/sombre, allègement du catalogue avec 42 logos locaux essentiels, finitions visuelles et lien GitHub @louismrtg.",
-  "apkUrl": "https://github.com/louismrtg/appcartes-/releases/download/v2.7.0/app-release.apk",
-  "otaBundleUrl": "https://github.com/louismrtg/appcartes-/releases/download/v2.7.0/web-bundle.zip",
-  "releaseUrl": "https://github.com/louismrtg/appcartes-/releases/tag/v2.7.0"
+  "version": "2.7.1",
+  "tagName": "v2.7.1",
+  "nativeVersion": 6,
+  "notes": "Animation hivernale plein écran avec flocons et éclats dorés, lettre manuscrite refaite et ouverture directe de la surprise depuis la notification de Noël.",
+  "apkUrl": "https://github.com/louismrtg/appcartes-/releases/download/v2.7.1/app-release.apk",
+  "otaBundleUrl": "https://github.com/louismrtg/appcartes-/releases/download/v2.7.1/web-bundle.zip",
+  "releaseUrl": "https://github.com/louismrtg/appcartes-/releases/tag/v2.7.1"
 }

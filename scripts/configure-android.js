@@ -180,9 +180,15 @@ function patchManifest() {
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="mescartes" android:host="card" />
+                <data android:scheme="mescartes" android:host="christmas" />
             </intent-filter>`;
 
     manifest = manifest.replace('</activity>', `${deepLinkFilter}\n        </activity>`);
+  } else if (!manifest.includes('android:host="christmas"')) {
+    manifest = manifest.replace(
+      '<data android:scheme="mescartes" android:host="card" />',
+      '<data android:scheme="mescartes" android:host="card" />\n                <data android:scheme="mescartes" android:host="christmas" />'
+    );
   }
 
   // Nettoyer d'eventuels anciens receivers de widgets avant re-injection propre (4 widgets)
@@ -2522,6 +2528,7 @@ import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageManager;
+import android.net.Uri;
 import android.os.Build;
 import androidx.core.app.NotificationCompat;
 
@@ -2562,8 +2569,17 @@ public class ChristmasNotificationReceiver extends BroadcastReceiver {
             return false;
         }
 
-        Intent openIntent = new Intent(context, MainActivity.class);
-        openIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
+        Intent openIntent = new Intent(
+            Intent.ACTION_VIEW,
+            Uri.parse("mescartes://christmas"),
+            context,
+            MainActivity.class
+        );
+        openIntent.addFlags(
+            Intent.FLAG_ACTIVITY_NEW_TASK
+            | Intent.FLAG_ACTIVITY_CLEAR_TOP
+            | Intent.FLAG_ACTIVITY_SINGLE_TOP
+        );
         PendingIntent contentIntent = PendingIntent.getActivity(
             context,
             NOTIFICATION_ID,
@@ -2574,9 +2590,9 @@ public class ChristmasNotificationReceiver extends BroadcastReceiver {
         NotificationCompat.Builder builder = new NotificationCompat.Builder(context, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_qs_tile_cards)
             .setContentTitle("Joyeux Noël Papa")
-            .setContentText("Un petit mot de Louis vous attend dans Mes Cartes.")
+            .setContentText("Un petit mot de Louis t'attend.")
             .setStyle(new NotificationCompat.BigTextStyle().bigText(
-                "Un petit mot de Louis vous attend dans Mes Cartes. Appuyez ici pour l'ouvrir."
+                "Un petit mot de Louis t'attend. Appuie ici pour l'ouvrir."
             ))
             .setPriority(NotificationCompat.PRIORITY_DEFAULT)
             .setAutoCancel(true)

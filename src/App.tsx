@@ -121,7 +121,13 @@ export function App() {
   const [dismissedNearbyIds, setDismissedNearbyIds] = useState<string[]>([]);
   const [previewChristmas, setPreviewChristmas] = useState<boolean>(() => {
     if (typeof window === 'undefined') return false;
-    return new URLSearchParams(window.location.search).get('previewChristmas') === '1';
+    const params = new URLSearchParams(window.location.search);
+    return params.get('previewChristmas') === '1' || params.get('openChristmas') === '1';
+  });
+  const [christmasModalForced, setChristmasModalForced] = useState<boolean>(() => {
+    if (typeof window === 'undefined') return false;
+    const params = new URLSearchParams(window.location.search);
+    return params.get('previewChristmas') === '1' || params.get('openChristmas') === '1';
   });
 
   const backgroundTimestampRef = useRef<number | null>(null);
@@ -342,15 +348,25 @@ export function App() {
     return () => media.removeEventListener('change', applyAppearance);
   }, [settings.theme, settings.largeText, settings.highContrast]);
 
-  // Deep-links depuis les Widgets Android (mescartes://card/<id>)
+  // Deep-links depuis les Widgets Android (mescartes://card/<id>) et la notification de Noël (mescartes://christmas)
   useEffect(() => {
     if (loading) return;
-    return WidgetService.subscribeDeepLinks((cardId) => {
-      const target = cards.find((c) => c.id === cardId);
-      if (target) {
-        setCheckoutCard(target);
+    return WidgetService.subscribeDeepLinks(
+      (cardId) => {
+        const target = cards.find((c) => c.id === cardId);
+        if (target) {
+          setCheckoutCard(target);
+        }
+      },
+      () => {
+        setSettingsModalOpen(false);
+        setDrawerOpen(false);
+        setAddModalOpen(false);
+        setCheckoutCard(null);
+        setPreviewChristmas(true);
+        setChristmasModalForced(true);
       }
-    });
+    );
   }, [loading, cards]);
 
   useEffect(() => {
@@ -1111,16 +1127,25 @@ export function App() {
             );
           })()}
 
-        {!selectionMode && !searchQuery.trim() && activeFilter === 'all' && (
-          <ChristmasGiftBanner
-            accentColor={settings.accentColor}
-            forcePreview={previewChristmas}
-            onClosePreview={() => setPreviewChristmas(false)}
-            registerBackHandler={(fn) => {
-              christmasBackRef.current = fn;
-            }}
-          />
-        )}
+        <ChristmasGiftBanner
+          accentColor={settings.accentColor}
+          forcePreview={previewChristmas}
+          forceOpenModal={christmasModalForced}
+          hideInlineBanner={selectionMode || searchQuery.trim().length > 0 || activeFilter !== 'all'}
+          onClosePreview={() => {
+            setPreviewChristmas(false);
+            setChristmasModalForced(false);
+          }}
+          onModalClosed={() => {
+            setChristmasModalForced(false);
+            if (previewChristmas && (selectionMode || searchQuery.trim().length > 0 || activeFilter !== 'all')) {
+              setPreviewChristmas(false);
+            }
+          }}
+          registerBackHandler={(fn) => {
+            christmasBackRef.current = fn;
+          }}
+        />
 
         {/* Bandeau discret d'expiration proche */}
         {expiringSoonCards.length > 0 && !selectionMode && !searchQuery.trim() && (
@@ -1512,6 +1537,7 @@ export function App() {
               onPreviewChristmasCard={() => {
                 setSettingsModalOpen(false);
                 setPreviewChristmas(true);
+                setChristmasModalForced(true);
               }}
               onDataImported={async () => {
                 await reloadDatabase();

@@ -35,6 +35,7 @@
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="mescartes" android:host="card" />
+                <data android:scheme="mescartes" android:host="christmas" />
             </intent-filter>
         </activity>
 

@@ -128,3 +128,33 @@
   -ms-overflow-style: none;
   scrollbar-width: none;
 }
+
+.font-handwriting {
+  font-family: 'Caveat', 'Segoe Script', 'Bradley Hand', Georgia, cursive;
+}
+
+.font-editorial {
+  font-family: 'Cormorant Garamond', Georgia, 'Times New Roman', serif;
+}
+
+@keyframes xmas-fall {
+  0% {
+    transform: translate3d(0, -10vh, 0) rotate(0deg);
+    opacity: 0;
+  }
+  10% {
+    opacity: var(--xmas-opacity, 0.85);
+  }
+  88% {
+    opacity: var(--xmas-opacity, 0.85);
+  }
+  100% {
+    transform: translate3d(var(--xmas-drift, 28px), 112vh, 0) rotate(220deg);
+    opacity: 0;
+  }
+}
+
+.xmas-particle {
+  will-change: transform, opacity;
+  animation: xmas-fall var(--xmas-duration, 9s) linear infinite;
+}

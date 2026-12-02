@@ -85,13 +85,20 @@ class WidgetServiceImpl {
   }
 
   /**
-   * Écoute les liens profonds mescartes://card/<id> ou mescartes://card?id=<id>
-   * envoyés par les Widgets Android Motorola.
+   * Écoute les liens profonds mescartes://card/<id> et mescartes://christmas
+   * envoyés par les Widgets Android Motorola ou la notification de Noël.
    */
-  subscribeDeepLinks(onOpenCardId: (cardId: string) => void): () => void {
+  subscribeDeepLinks(
+    onOpenCardId: (cardId: string) => void,
+    onOpenChristmas?: () => void
+  ): () => void {
     const parseUrlAndDispatch = (url: string) => {
       try {
         if (!url) return;
+        if (/^mescartes:\/\/christmas\b/i.test(url)) {
+          onOpenChristmas?.();
+          return;
+        }
         const pathMatch = url.match(/^mescartes:\/\/card\/([^/?#]+)/i);
         if (pathMatch?.[1]) {
           onOpenCardId(decodeURIComponent(pathMatch[1]));
@@ -103,6 +110,10 @@ class WidgetServiceImpl {
           onOpenCardId(queryId);
         }
       } catch {
+        if (/mescartes:\/\/christmas\b/i.test(url)) {
+          onOpenChristmas?.();
+          return;
+        }
         const match = url.match(/mescartes:\/\/card\/([^/?#]+)|[?&]id=([^&]+)/i);
         const found = match?.[1] || match?.[2];
         if (found) {
@@ -116,6 +127,9 @@ class WidgetServiceImpl {
       const cardId = params.get('card') || params.get('id');
       if (cardId) {
         setTimeout(() => onOpenCardId(cardId), 120);
+      }
+      if (params.get('openChristmas') === '1') {
+        setTimeout(() => onOpenChristmas?.(), 80);
       }
     }
 
