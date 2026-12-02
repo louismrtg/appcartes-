@@ -132,9 +132,18 @@ export function App() {
 
   const backgroundTimestampRef = useRef<number | null>(null);
   const lastStoreDetectRef = useRef<number>(0);
+  const lastUpdateCheckRef = useRef<number>(0);
+  const otaAutoApplyingRef = useRef<boolean>(false);
+  const activeUiBusyRef = useRef<boolean>(false);
+  const appLockedRef = useRef<boolean>(false);
   const addModalBackRef = useRef<(() => boolean) | null>(null);
   const checkoutBackRef = useRef<(() => boolean) | null>(null);
   const christmasBackRef = useRef<(() => boolean) | null>(null);
+
+  activeUiBusyRef.current = Boolean(
+    checkoutCard || addModalOpen || settingsModalOpen || christmasModalForced
+  );
+  appLockedRef.current = appLocked;
 
   const selectionMode = selectedCardIds.length > 0;
   const accent = useMemo(() => getAccent(settings.accentColor), [settings.accentColor]);
@@ -185,7 +194,42 @@ export function App() {
     }
   }, [loading, settings.lockAppLandscape, checkoutCard]);
 
-  // Verrouillage automatique après 30 secondes en arrière-plan
+  const runUpdateCheck = useCallback(async (force: boolean) => {
+    const now = Date.now();
+    if (!force && now - lastUpdateCheckRef.current < 10 * 60_000) {
+      return;
+    }
+    lastUpdateCheckRef.current = now;
+
+    const result = await UpdateService.checkForUpdate();
+    if (result.status !== 'available') return;
+
+    const upd = result.update;
+    if (
+      upd.updateType === 'ota' &&
+      Capacitor.isNativePlatform() &&
+      !activeUiBusyRef.current &&
+      !otaAutoApplyingRef.current
+    ) {
+      otaAutoApplyingRef.current = true;
+      try {
+        const appliedMode = await UpdateService.installUpdate(upd);
+        if (appliedMode === 'ota-applied') {
+          return;
+        }
+      } catch {
+        // Repli sur la fenetre de proposition
+      } finally {
+        otaAutoApplyingRef.current = false;
+      }
+    }
+
+    if (!UpdateService.isDismissedForSession(upd.version)) {
+      setAvailableUpdate(upd);
+    }
+  }, []);
+
+  // Verrouillage automatique après 30 secondes en arrière-plan + vérification OTA au retour
   useEffect(() => {
     const handleBackground = () => {
       backgroundTimestampRef.current = Date.now();
@@ -195,6 +239,7 @@ export function App() {
       const leftAt = backgroundTimestampRef.current;
       backgroundTimestampRef.current = null;
       if (!leftAt) return;
+      let lockedNow = appLockedRef.current;
       if (Date.now() - leftAt >= 30_000) {
         setUnlockedPrivateFolders({});
         if (settings.lockOnStartup && settings.lockScope === 'app') {
@@ -204,8 +249,12 @@ export function App() {
             OrientationService.restorePortrait(settings.lockAppLandscape);
             setCheckoutCard(null);
             setAppLocked(true);
+            lockedNow = true;
           }
         }
+      }
+      if (!lockedNow) {
+        runUpdateCheck(false);
       }
     };
 
@@ -236,7 +285,7 @@ export function App() {
         appStateHandle.then((h) => h.remove()).catch(() => {});
       }
     };
-  }, [settings, canLockDevice]);
+  }, [settings, canLockDevice, runUpdateCheck]);
 
   // Gestion unifiée du bouton Retour Android (et Échap sur desktop) sur toute l'application
   const handleBackActionRef = useRef<() => void>(() => {});
@@ -375,26 +424,17 @@ export function App() {
     }
   }, [cards, loading]);
 
-  // Vérification silencieuse d'une mise à jour GitHub (OTA instantanée ou APK) au lancement
+  // Vérification automatique à chaque lancement (OTA appliquée silencieusement si possible)
   useEffect(() => {
     if (loading || appLocked) return;
-    let cancelled = false;
-    const timer = window.setTimeout(async () => {
-      const result = await UpdateService.checkForUpdate();
-      if (cancelled) return;
-      if (
-        result.status === 'available' &&
-        !UpdateService.isDismissedForSession(result.update.version)
-      ) {
-        setAvailableUpdate(result.update);
-      }
-    }, 1200);
+    const timer = window.setTimeout(() => {
+      runUpdateCheck(true);
+    }, 900);
 
     return () => {
-      cancelled = true;
       window.clearTimeout(timer);
     };
-  }, [loading, appLocked]);
+  }, [loading, appLocked, runUpdateCheck]);
 
   const folderMap = useMemo(() => {
     const map: Record<string, CardFolder> = {};
@@ -1533,11 +1573,6 @@ export function App() {
               onUpdateFound={(upd) => {
                 setSettingsModalOpen(false);
                 setAvailableUpdate(upd);
-              }}
-              onPreviewChristmasCard={() => {
-                setSettingsModalOpen(false);
-                setPreviewChristmas(true);
-                setChristmasModalForced(true);
               }}
               onDataImported={async () => {
                 await reloadDatabase();

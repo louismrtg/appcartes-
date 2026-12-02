@@ -1,9 +1,9 @@
 {
-  "version": "2.7.1",
-  "tagName": "v2.7.1",
+  "version": "2.7.2",
+  "tagName": "v2.7.2",
   "nativeVersion": 6,
-  "notes": "Animation hivernale plein écran avec flocons et éclats dorés, lettre manuscrite refaite et ouverture directe de la surprise depuis la notification de Noël.",
-  "apkUrl": "https://github.com/louismrtg/appcartes-/releases/download/v2.7.1/app-release.apk",
-  "otaBundleUrl": "https://github.com/louismrtg/appcartes-/releases/download/v2.7.1/web-bundle.zip",
-  "releaseUrl": "https://github.com/louismrtg/appcartes-/releases/tag/v2.7.1"
+  "notes": "Retouche de la lettre de Noël, suppression du menu de test et application automatique des mises à jour OTA au lancement.",
+  "apkUrl": "https://github.com/louismrtg/appcartes-/releases/download/v2.7.2/app-release.apk",
+  "otaBundleUrl": "https://github.com/louismrtg/appcartes-/releases/download/v2.7.2/web-bundle.zip",
+  "releaseUrl": "https://github.com/louismrtg/appcartes-/releases/tag/v2.7.2"
 }

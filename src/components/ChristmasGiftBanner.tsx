@@ -11,7 +11,7 @@ const CHRISTMAS_LETTER_PARAGRAPHS = [
   'Papa,',
   'Cette année, j’avais envie de t’offrir quelque chose d’un peu différent : j’ai pris le temps de fabriquer cette petite application rien que pour toi, pour t’éviter de chercher tes cartes au fond du portefeuille à la caisse.',
   'J’espère qu’elle te servira au quotidien et qu’elle te fera sourire à chaque fois que tu l’ouvriras.',
-  'Profite bien de ta journée, je t’embrasse fort.',
+  'Passe un très beau Noël, je t’embrasse fort.',
 ];
 const CHRISTMAS_LETTER_SIGNATURE = 'Louis';
 
