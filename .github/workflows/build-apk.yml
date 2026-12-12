@@ -1,4 +1,4 @@
-name: Build Android APK
+name: Build Android Release
 
 on:
   push:
@@ -11,8 +11,8 @@ permissions:
   contents: write
 
 jobs:
-  build-android-apk:
-    name: Compiler APK Android (Mes Cartes)
+  build-android-release:
+    name: Compiler AAB et APK Android (Mes Cartes)
     runs-on: ubuntu-latest
 
     steps:
@@ -37,7 +37,7 @@ jobs:
           path: |
             ~/.gradle/caches
             ~/.gradle/wrapper
-          key: ${{ runner.os }}-gradle-${{ hashFiles('package.json', 'scripts/configure-android.js') }}
+          key: ${{ runner.os }}-gradle-${{ hashFiles('package.json', 'scripts/configure-android.js', 'android/build.gradle', 'android/variables.gradle', 'android/gradle/wrapper/gradle-wrapper.properties') }}
           restore-keys: |
             ${{ runner.os }}-gradle-
 
@@ -65,7 +65,7 @@ jobs:
           fi
           npx cap sync android
 
-      - name: Injecter les permissions et le Widget natif Android
+      - name: Configurer Android (API 36, Widgets et Manifest)
         run: node scripts/configure-android.js
 
       - name: Préparer la clé de signature Release (optionnelle via Secrets)
@@ -76,9 +76,16 @@ jobs:
           fi
 
       - name: Vérifier la clé de signature Android
-        run: keytool -list -keystore android/app/debug.keystore -storepass android
+        env:
+          RELEASE_KEYSTORE_PASSWORD: ${{ secrets.RELEASE_KEYSTORE_PASSWORD }}
+        run: |
+          if [ -f "android/app/release.keystore" ]; then
+            keytool -list -keystore android/app/release.keystore -storepass "$RELEASE_KEYSTORE_PASSWORD"
+          else
+            keytool -list -keystore android/app/debug.keystore -storepass android
+          fi
 
-      - name: Compiler l'APK Release signé avec Gradle
+      - name: Compiler AAB et APK Release signés avec Gradle
         env:
           RELEASE_KEYSTORE_PASSWORD: ${{ secrets.RELEASE_KEYSTORE_PASSWORD }}
           RELEASE_KEY_ALIAS: ${{ secrets.RELEASE_KEY_ALIAS }}
@@ -86,13 +93,14 @@ jobs:
         run: |
           cd android
           chmod +x gradlew
-          ./gradlew assembleRelease --no-daemon
+          ./gradlew assembleRelease bundleRelease --no-daemon
 
-      - name: Publier l'APK et le bundle OTA en tant qu'Artifact GitHub
+      - name: Publier AAB, APK et bundle OTA en tant qu'Artifact GitHub
         uses: actions/upload-artifact@v4
         with:
-          name: MesCartes-Android-APK
+          name: MesCartes-Android-Release
           path: |
+            android/app/build/outputs/bundle/release/app-release.aab
             android/app/build/outputs/apk/release/app-release.apk
             web-bundle.zip
           retention-days: 90
@@ -102,14 +110,16 @@ jobs:
         continue-on-error: true
         with:
           tag_name: v${{ steps.pkg.outputs.version }}
-          name: Mes Cartes v${{ steps.pkg.outputs.version }} — APK Android
+          name: Mes Cartes v${{ steps.pkg.outputs.version }} — Android AAB & APK
           body: |
-            <!-- native-version:6 -->
+            native-version:7
             Version **v${{ steps.pkg.outputs.version }}** compilée depuis `${{ github.sha }}`.
 
-            - Sur Android, lorsqu'aucun changement natif n'est requis, les mises à jour d'interface se font directement dans l'application via `web-bundle.zip`.
-            - Pour une première installation ou une mise à jour native (`native-version:6`), téléchargez **`app-release.apk`** ci-dessous ou acceptez la mise à jour directe dans l'application.
+            - **`app-release.aab`** : Android App Bundle prêt pour Google Play Console (API 36).
+            - **`app-release.apk`** : APK Android complet.
+            - **`web-bundle.zip`** : mise à jour web OTA.
           files: |
+            android/app/build/outputs/bundle/release/app-release.aab
             android/app/build/outputs/apk/release/app-release.apk
             web-bundle.zip
           prerelease: false

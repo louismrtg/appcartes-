@@ -1,17 +1,3 @@
-#!/usr/bin/env node
-/**
- * Script idempotent de configuration Android pour Mes Cartes
- * - Injecte les permissions CAMERA, USE_BIOMETRIC, USE_FINGERPRINT, WAKE_LOCK, VIBRATE
- * - Ajoute les métadonnées ML Kit Barcode Scanner
- * - Configure le deep-link mescartes://card/<id>
- * - Ajoute ZXing core dans app/build.gradle pour le rendu natif de codes-barres en Widget
- * - Génère WidgetBridgePlugin + MainActivity + 2 Widgets natifs compatibles Motorola Launcher :
- *   1) MesCartesQuickWidgetProvider ("Accès Rapide — 3 Cartes")
- *   2) MesCartesBarcodeWidgetProvider ("Carte Favorite Directe" avec code-barres scannable)
- *
- * © Louis Martignon (@louismrtg)
- */
-
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -35,6 +21,68 @@ function ensureDir(dirPath) {
 function removeIfExists(filePath) {
   if (fs.existsSync(filePath)) {
     fs.unlinkSync(filePath);
+  }
+}
+
+function patchGradleToolchain() {
+  const variablesGradlePath = path.join(ROOT_DIR, 'android', 'variables.gradle');
+  if (fs.existsSync(variablesGradlePath)) {
+    let vars = fs.readFileSync(variablesGradlePath, 'utf8');
+    vars = vars.replace(/minSdkVersion\s*=\s*\d+/, 'minSdkVersion = 24');
+    vars = vars.replace(/compileSdkVersion\s*=\s*\d+/, 'compileSdkVersion = 36');
+    vars = vars.replace(/targetSdkVersion\s*=\s*\d+/, 'targetSdkVersion = 36');
+    vars = vars
+      .split(/\r?\n/)
+      .filter((line) => !line.trim().startsWith('//'))
+      .join('\n');
+    fs.writeFileSync(variablesGradlePath, `${vars.trimEnd()}\n`, 'utf8');
+  }
+
+  const rootGradlePath = path.join(ROOT_DIR, 'android', 'build.gradle');
+  if (fs.existsSync(rootGradlePath)) {
+    let rootGradle = fs.readFileSync(rootGradlePath, 'utf8');
+    rootGradle = rootGradle.replace(
+      /com\.android\.tools\.build:gradle:[0-9.]+/,
+      'com.android.tools.build:gradle:8.9.1'
+    );
+    rootGradle = rootGradle
+      .split(/\r?\n/)
+      .filter((line) => !line.trim().startsWith('//'))
+      .join('\n');
+    fs.writeFileSync(rootGradlePath, `${rootGradle.trimEnd()}\n`, 'utf8');
+  }
+
+  const wrapperPropsPath = path.join(
+    ROOT_DIR,
+    'android',
+    'gradle',
+    'wrapper',
+    'gradle-wrapper.properties'
+  );
+  if (fs.existsSync(wrapperPropsPath)) {
+    let wrapperProps = fs.readFileSync(wrapperPropsPath, 'utf8');
+    wrapperProps = wrapperProps.replace(
+      /distributionUrl=.*/,
+      'distributionUrl=https\\://services.gradle.org/distributions/gradle-8.11.1-all.zip'
+    );
+    wrapperProps = wrapperProps
+      .split(/\r?\n/)
+      .filter((line) => !line.trim().startsWith('#'))
+      .join('\n');
+    fs.writeFileSync(wrapperPropsPath, `${wrapperProps.trimEnd()}\n`, 'utf8');
+  }
+
+  const gradlePropsPath = path.join(ROOT_DIR, 'android', 'gradle.properties');
+  if (fs.existsSync(gradlePropsPath)) {
+    const cleanedProps = fs
+      .readFileSync(gradlePropsPath, 'utf8')
+      .split(/\r?\n/)
+      .filter((line) => {
+        const trimmed = line.trim();
+        return trimmed.length > 0 && !trimmed.startsWith('#');
+      })
+      .join('\n');
+    fs.writeFileSync(gradlePropsPath, `${cleanedProps}\n`, 'utf8');
   }
 }
 
@@ -82,7 +130,7 @@ function patchAppBuildGradle() {
         release {
             signingConfig signingConfigs.release
             minifyEnabled false
-            proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
         }
     }`;
 
@@ -101,6 +149,11 @@ function patchAppBuildGradle() {
   }
 
   gradle = gradle.replace('if (ksPath) {', 'if (ksPath && file(ksPath).exists()) {');
+  gradle = gradle.replace(/proguard-android\.txt/g, 'proguard-android-optimize.txt');
+  gradle = gradle
+    .split(/\r?\n/)
+    .filter((line) => !line.trim().startsWith('//'))
+    .join('\n');
 
   if (!gradle.includes('com.google.zxing:core')) {
     gradle = gradle.replace(
@@ -110,7 +163,7 @@ function patchAppBuildGradle() {
   }
 
   if (gradle !== original) {
-    fs.writeFileSync(APP_BUILD_GRADLE, gradle, 'utf8');
+    fs.writeFileSync(APP_BUILD_GRADLE, `${gradle.trimEnd()}\n`, 'utf8');
     console.log(`android/app/build.gradle mis a jour (versionCode=${versionCode}, versionName=${pkgVersion}, signingConfigs.debug).`);
   }
 }
@@ -118,7 +171,6 @@ function patchAppBuildGradle() {
 function patchManifest() {
   let manifest = fs.readFileSync(MANIFEST_PATH, 'utf8');
 
-  // Nettoyer l'ancien receiver v1 si présent
   manifest = manifest.replace(
     /\s*<receiver[\s\S]*?MesCartesWidgetProvider[\s\S]*?<\/receiver>/g,
     ''
@@ -130,7 +182,6 @@ function patchManifest() {
     '<uses-permission android:name="android.permission.USE_FINGERPRINT" />',
     '<uses-permission android:name="android.permission.WAKE_LOCK" />',
     '<uses-permission android:name="android.permission.VIBRATE" />',
-    '<uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />',
     '<uses-permission android:name="android.permission.POST_NOTIFICATIONS" />',
     '<uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />',
     '<uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />',
@@ -140,6 +191,16 @@ function patchManifest() {
     '<uses-feature android:name="android.hardware.camera.autofocus" android:required="false" />',
   ];
 
+  manifest = manifest.replace(
+    /\s*<uses-permission\s+android:name="android\.permission\.REQUEST_INSTALL_PACKAGES"\s*\/>/g,
+    ''
+  );
+  manifest = manifest.replace(
+    /\s*<receiver[\s\S]*?InstallResultReceiver[\s\S]*?(?:\/>|<\/receiver>)/g,
+    ''
+  );
+  manifest = manifest.replace(/\s*<!--[\s\S]*?-->/g, '');
+
   const missingPermissions = permissions.filter((perm) => {
     const match = perm.match(/android:name="([^"]+)"/);
     return match && !manifest.includes(match[1]);
@@ -148,7 +209,7 @@ function patchManifest() {
   if (missingPermissions.length > 0) {
     manifest = manifest.replace(
       '</manifest>',
-      `    <!-- Permissions injectees par scripts/configure-android.js -->\n    ${missingPermissions.join('\n    ')}\n</manifest>`
+      `    ${missingPermissions.join('\n    ')}\n</manifest>`
     );
   }
 
@@ -191,7 +252,6 @@ function patchManifest() {
     );
   }
 
-  // Nettoyer d'eventuels anciens receivers de widgets avant re-injection propre (4 widgets)
   manifest = manifest.replace(
     /\s*<receiver[\s\S]*?(?:MesCartesQuickWidgetProvider|MesCartesBarcodeWidgetProvider|MesCartesMiniWidgetProvider|MesCartesListWidgetProvider)[\s\S]*?<\/receiver>/g,
     ''
@@ -248,14 +308,6 @@ function patchManifest() {
         </receiver>`;
 
   manifest = manifest.replace('</application>', `${receiversBlock}\n    </application>`);
-
-  if (!manifest.includes('InstallResultReceiver')) {
-    const installReceiverBlock = `
-        <receiver
-            android:name=".InstallResultReceiver"
-            android:exported="false" />`;
-    manifest = manifest.replace('</application>', `${installReceiverBlock}\n    </application>`);
-  }
 
   if (!manifest.includes('MesCartesTileService')) {
     const tileServiceBlock = `
@@ -366,7 +418,6 @@ function writeWidgetAndBridgeFiles() {
   ensureDir(valuesNightDir);
   ensureDir(javaDir);
 
-  // Nettoyage des anciens fichiers v1/v2 obsoletes
   removeIfExists(path.join(javaDir, 'MesCartesWidgetProvider.java'));
   removeIfExists(path.join(layoutDir, 'widget_mes_cartes.xml'));
   removeIfExists(path.join(xmlDir, 'mes_cartes_widget_info.xml'));
@@ -374,7 +425,6 @@ function writeWidgetAndBridgeFiles() {
   removeIfExists(path.join(drawableDir, 'widget_pill_btn.xml'));
   removeIfExists(path.join(drawableDir, 'widget_card_pill.xml'));
 
-  // Couleurs adaptatives Clair / Sombre (alignees sur #F3F1EC / #111113)
   fs.writeFileSync(
     path.join(valuesDir, 'colors.xml'),
     `<?xml version="1.0" encoding="utf-8"?>
@@ -407,7 +457,6 @@ function writeWidgetAndBridgeFiles() {
     'utf8'
   );
 
-  // Drawables Material You adaptatifs
   fs.writeFileSync(
     path.join(drawableDir, 'widget_surface_bg.xml'),
     `<?xml version="1.0" encoding="utf-8"?>
@@ -469,7 +518,6 @@ function writeWidgetAndBridgeFiles() {
     'utf8'
   );
 
-  // Provider Info XMLs (avec previewLayout Android 12+)
   fs.writeFileSync(
     path.join(xmlDir, 'mes_cartes_quick_widget_info.xml'),
     `<?xml version="1.0" encoding="utf-8"?>
@@ -542,7 +590,6 @@ function writeWidgetAndBridgeFiles() {
     'utf8'
   );
 
-  // Layout Widget 1 : Porte-Cartes Rapide (4x2 adaptatif)
   fs.writeFileSync(
     path.join(layoutDir, 'widget_quick_cards.xml'),
     `<?xml version="1.0" encoding="utf-8"?>
@@ -731,7 +778,6 @@ function writeWidgetAndBridgeFiles() {
     'utf8'
   );
 
-  // Layout Widget 2 : Carte Caisse Directe (4x2 plein fond couleur carte + bouton bascule)
   fs.writeFileSync(
     path.join(layoutDir, 'widget_barcode_direct.xml'),
     `<?xml version="1.0" encoding="utf-8"?>
@@ -847,7 +893,6 @@ function writeWidgetAndBridgeFiles() {
     'utf8'
   );
 
-  // Layout Widget 3 : Mini Carte Express (2x2 compact)
   fs.writeFileSync(
     path.join(layoutDir, 'widget_mini_card.xml'),
     `<?xml version="1.0" encoding="utf-8"?>
@@ -898,7 +943,6 @@ function writeWidgetAndBridgeFiles() {
     'utf8'
   );
 
-  // Layout Widget 4 : Liste Express (4x3 adaptatif, 4 cartes)
   fs.writeFileSync(
     path.join(layoutDir, 'widget_list_cards.xml'),
     `<?xml version="1.0" encoding="utf-8"?>
@@ -1168,7 +1212,6 @@ function writeWidgetAndBridgeFiles() {
     'utf8'
   );
 
-  // Helper Java partage : rendu haute definition des cartes, monogrammes et codes
   fs.writeFileSync(
     path.join(javaDir, 'WidgetCardArt.java'),
     `package com.famille.mescartes;
@@ -1219,7 +1262,6 @@ public class WidgetCardArt {
             try {
                 return Color.parseColor(secondaryHex.trim());
             } catch (IllegalArgumentException ignored) {
-                // Utilise l'assombrissement ci-dessous
             }
         }
         return Color.rgb(
@@ -1310,7 +1352,6 @@ public class WidgetCardArt {
         border.setColor(Color.argb(56, 255, 255, 255));
         canvas.drawRoundRect(rect, radius, radius, border);
 
-        // Pastille monogramme blanche en haut a gauche
         float pad = Math.round(width * 0.09f);
         float badgeSize = Math.max(46f, Math.round(width * 0.27f));
         float badgeRadius = Math.round(badgeSize * 0.28f);
@@ -1431,7 +1472,6 @@ public class WidgetCardArt {
     'utf8'
   );
 
-  // Widget 1 Provider : Porte-Cartes Rapide (4x2)
   fs.writeFileSync(
     path.join(javaDir, 'MesCartesQuickWidgetProvider.java'),
     `package com.famille.mescartes;
@@ -1515,7 +1555,6 @@ public class MesCartesQuickWidgetProvider extends AppWidgetProvider {
     'utf8'
   );
 
-  // Widget 2 Provider : Carte Caisse Directe (4x2 aux couleurs de l'enseigne + bouton suivant)
   fs.writeFileSync(
     path.join(javaDir, 'MesCartesBarcodeWidgetProvider.java'),
     `package com.famille.mescartes;
@@ -1721,7 +1760,6 @@ public class MesCartesBarcodeWidgetProvider extends AppWidgetProvider {
     'utf8'
   );
 
-  // Widget 3 Provider : Mini Carte Express (2x2)
   fs.writeFileSync(
     path.join(javaDir, 'MesCartesMiniWidgetProvider.java'),
     `package com.famille.mescartes;
@@ -1792,7 +1830,6 @@ public class MesCartesMiniWidgetProvider extends AppWidgetProvider {
     'utf8'
   );
 
-  // Widget 4 Provider : Liste Express (4x3 adaptatif, 4 cartes)
   fs.writeFileSync(
     path.join(javaDir, 'MesCartesListWidgetProvider.java'),
     `package com.famille.mescartes;
@@ -1877,7 +1914,6 @@ public class MesCartesListWidgetProvider extends AppWidgetProvider {
     'utf8'
   );
 
-  // Plugin Capacitor natif : rafraichit les 4 widgets et permet de tester la notification de Noel
   fs.writeFileSync(
     path.join(javaDir, 'WidgetBridgePlugin.java'),
     `package com.famille.mescartes;
@@ -1930,60 +1966,15 @@ public class WidgetBridgePlugin extends Plugin {
     'utf8'
   );
 
-  // Recepteur natif PackageInstaller (affiche uniquement la confirmation systeme officielle)
-  fs.writeFileSync(
-    path.join(javaDir, 'InstallResultReceiver.java'),
-    `package com.famille.mescartes;
+  removeIfExists(path.join(javaDir, 'InstallResultReceiver.java'));
 
-import android.content.BroadcastReceiver;
-import android.content.Context;
-import android.content.Intent;
-import android.content.pm.PackageInstaller;
-import android.os.Build;
-
-public class InstallResultReceiver extends BroadcastReceiver {
-
-    @Override
-    @SuppressWarnings("deprecation")
-    public void onReceive(Context context, Intent intent) {
-        int status = intent.getIntExtra(
-            PackageInstaller.EXTRA_STATUS,
-            PackageInstaller.STATUS_FAILURE
-        );
-
-        if (status == PackageInstaller.STATUS_PENDING_USER_ACTION) {
-            Intent confirmIntent;
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                confirmIntent = intent.getParcelableExtra(Intent.EXTRA_INTENT, Intent.class);
-            } else {
-                confirmIntent = intent.getParcelableExtra(Intent.EXTRA_INTENT);
-            }
-
-            if (confirmIntent != null) {
-                confirmIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-                context.startActivity(confirmIntent);
-            }
-        }
-    }
-}
-`,
-    'utf8'
-  );
-
-  // Plugin Capacitor natif pour mises a jour OTA instantanees (web-bundle.zip) et PackageInstaller APK
   fs.writeFileSync(
     path.join(javaDir, 'ApkUpdaterPlugin.java'),
     `package com.famille.mescartes;
 
 import android.app.Activity;
-import android.app.PendingIntent;
 import android.content.Context;
-import android.content.Intent;
 import android.content.SharedPreferences;
-import android.content.pm.PackageInstaller;
-import android.net.Uri;
-import android.os.Build;
-import android.provider.Settings;
 import com.getcapacitor.JSObject;
 import com.getcapacitor.Plugin;
 import com.getcapacitor.PluginCall;
@@ -1995,7 +1986,6 @@ import java.io.File;
 import java.io.FileInputStream;
 import java.io.FileOutputStream;
 import java.io.InputStream;
-import java.io.OutputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
 import java.util.zip.ZipEntry;
@@ -2190,116 +2180,11 @@ public class ApkUpdaterPlugin extends Plugin {
             }
         }).start();
     }
-
-    @PluginMethod
-    public void downloadAndInstall(PluginCall call) {
-        final String rawUrl = call.getString("url", "");
-        if (rawUrl == null || !rawUrl.startsWith("https://")) {
-            call.reject("URL APK invalide.");
-            return;
-        }
-
-        final Context context = getContext();
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O
-            && !context.getPackageManager().canRequestPackageInstalls()) {
-            Intent settingsIntent = new Intent(
-                Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
-                Uri.parse("package:" + context.getPackageName())
-            );
-            settingsIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-            context.startActivity(settingsIntent);
-            call.reject("PERMISSION_REQUIRED");
-            return;
-        }
-
-        new Thread(() -> {
-            HttpURLConnection conn = null;
-            File apkFile = null;
-            try {
-                conn = openFollowingRedirects(rawUrl);
-                int totalLength = conn.getContentLength();
-                apkFile = new File(context.getCacheDir(), "mescartes-update.apk");
-
-                try (
-                    InputStream input = new BufferedInputStream(conn.getInputStream());
-                    FileOutputStream output = new FileOutputStream(apkFile)
-                ) {
-                    byte[] buffer = new byte[16384];
-                    long downloaded = 0;
-                    int lastPercent = -1;
-                    int count;
-                    while ((count = input.read(buffer)) != -1) {
-                        downloaded += count;
-                        output.write(buffer, 0, count);
-                        if (totalLength > 0) {
-                            int percent = (int) ((downloaded * 95L) / totalLength);
-                            if (percent != lastPercent) {
-                                lastPercent = percent;
-                                emitProgress(percent);
-                            }
-                        }
-                    }
-                    output.flush();
-                }
-
-                PackageInstaller packageInstaller = context.getPackageManager().getPackageInstaller();
-                PackageInstaller.SessionParams params = new PackageInstaller.SessionParams(
-                    PackageInstaller.SessionParams.MODE_FULL_INSTALL
-                );
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                    params.setRequireUserAction(PackageInstaller.SessionParams.USER_ACTION_NOT_REQUIRED);
-                }
-
-                int sessionId = packageInstaller.createSession(params);
-                try (PackageInstaller.Session session = packageInstaller.openSession(sessionId)) {
-                    try (
-                        OutputStream out = session.openWrite("base.apk", 0, apkFile.length());
-                        InputStream in = new FileInputStream(apkFile)
-                    ) {
-                        byte[] buf = new byte[16384];
-                        int len;
-                        while ((len = in.read(buf)) != -1) {
-                            out.write(buf, 0, len);
-                        }
-                        session.fsync(out);
-                    }
-
-                    Intent callbackIntent = new Intent(context, InstallResultReceiver.class);
-                    int piFlags = PendingIntent.FLAG_UPDATE_CURRENT;
-                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                        piFlags |= PendingIntent.FLAG_MUTABLE;
-                    }
-                    PendingIntent pendingIntent = PendingIntent.getBroadcast(
-                        context,
-                        sessionId,
-                        callbackIntent,
-                        piFlags
-                    );
-                    session.commit(pendingIntent.getIntentSender());
-                }
-
-                emitProgress(100);
-                JSObject res = new JSObject();
-                res.put("started", true);
-                call.resolve(res);
-            } catch (Exception err) {
-                call.reject("Erreur installation APK: " + err.getMessage());
-            } finally {
-                if (conn != null) {
-                    conn.disconnect();
-                }
-                if (apkFile != null && apkFile.exists()) {
-                    apkFile.delete();
-                }
-            }
-        }).start();
-    }
 }
 `,
     'utf8'
   );
 
-  // Icone vectorielle monochrome pour la tuile rapide Android 12-15 et les notifications
   fs.writeFileSync(
     path.join(drawableDir, 'ic_qs_tile_cards.xml'),
     `<?xml version="1.0" encoding="utf-8"?>
@@ -2316,7 +2201,6 @@ public class ApkUpdaterPlugin extends Plugin {
     'utf8'
   );
 
-  // Regles Android Auto Backup : uniquement CapacitorStorage.xml (parametres + miroir leger sans logos Base64)
   fs.writeFileSync(
     path.join(xmlDir, 'backup_rules.xml'),
     `<?xml version="1.0" encoding="utf-8"?>
@@ -2342,7 +2226,6 @@ public class ApkUpdaterPlugin extends Plugin {
     'utf8'
   );
 
-  // Tuile rapide dans le volet Wi-Fi / Bluetooth (compatible Android 14/15 API 34+)
   fs.writeFileSync(
     path.join(javaDir, 'MesCartesTileService.java'),
     `package com.famille.mescartes;
@@ -2390,7 +2273,6 @@ public class MesCartesTileService extends TileService {
     'utf8'
   );
 
-  // Plugin Capacitor pour verifier le NFC et ouvrir Google Wallet en un appui depuis la caisse
   fs.writeFileSync(
     path.join(javaDir, 'WalletLauncherPlugin.java'),
     `package com.famille.mescartes;
@@ -2429,7 +2311,6 @@ public class WalletLauncherPlugin extends Plugin {
                 call.resolve(res);
                 return;
             } catch (Exception ignored) {
-                // Poursuit vers l'ouverture de Google Wallet
             }
         }
 
@@ -2453,7 +2334,6 @@ public class WalletLauncherPlugin extends Plugin {
     'utf8'
   );
 
-  // Programmateur et recepteurs pour la notification du 25 decembre a 9h00
   fs.writeFileSync(
     path.join(javaDir, 'ChristmasAlarmScheduler.java'),
     `package com.famille.mescartes;
@@ -2508,7 +2388,6 @@ public class ChristmasAlarmScheduler {
                 pendingIntent
             );
         } catch (Exception ignored) {
-            // Non bloquant
         }
     }
 }
@@ -2630,7 +2509,6 @@ public class ChristmasBootReceiver extends BroadcastReceiver {
     'utf8'
   );
 
-  // MainActivity enregistre WidgetBridgePlugin, ApkUpdaterPlugin et WalletLauncherPlugin
   fs.writeFileSync(
     path.join(javaDir, 'MainActivity.java'),
     `package com.famille.mescartes;
@@ -2676,16 +2554,6 @@ public class MainActivity extends BridgeActivity {
   console.log('Widgets Android Motorola (Acces Rapide + Carte Favorite Directe) et WidgetBridgePlugin generes.');
 }
 
-function patchGradleMinSdkIfNeeded() {
-  const variablesGradlePath = path.join(ROOT_DIR, 'android', 'variables.gradle');
-  if (!fs.existsSync(variablesGradlePath)) return;
-
-  let content = fs.readFileSync(variablesGradlePath, 'utf8');
-  content = content.replace(/minSdkVersion\s*=\s*\d+/, 'minSdkVersion = 24');
-  fs.writeFileSync(variablesGradlePath, content, 'utf8');
-  console.log('android/variables.gradle configure (minSdkVersion = 24).');
-}
-
 function syncVersionManifest() {
   const pkgPath = path.join(ROOT_DIR, 'package.json');
   const typesPath = path.join(ROOT_DIR, 'src', 'types', 'index.ts');
@@ -2706,7 +2574,6 @@ function syncVersionManifest() {
       const existing = JSON.parse(fs.readFileSync(versionJsonPath, 'utf8'));
       if (existing.notes) existingNotes = existing.notes;
     } catch {
-      // Ignorer
     }
   }
 
@@ -2726,10 +2593,10 @@ function syncVersionManifest() {
 }
 
 syncVersionManifest();
+patchGradleToolchain();
 patchAppBuildGradle();
 patchManifest();
 patchStringsXml();
 writeAdaptiveIconFiles();
 writeWidgetAndBridgeFiles();
-patchGradleMinSdkIfNeeded();
 console.log('Configuration Android terminee avec succes.');

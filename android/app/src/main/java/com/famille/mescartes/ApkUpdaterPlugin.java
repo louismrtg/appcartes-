@@ -1,14 +1,8 @@
 package com.famille.mescartes;
 
 import android.app.Activity;
-import android.app.PendingIntent;
 import android.content.Context;
-import android.content.Intent;
 import android.content.SharedPreferences;
-import android.content.pm.PackageInstaller;
-import android.net.Uri;
-import android.os.Build;
-import android.provider.Settings;
 import com.getcapacitor.JSObject;
 import com.getcapacitor.Plugin;
 import com.getcapacitor.PluginCall;
@@ -20,7 +14,6 @@ import java.io.File;
 import java.io.FileInputStream;
 import java.io.FileOutputStream;
 import java.io.InputStream;
-import java.io.OutputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
 import java.util.zip.ZipEntry;
@@ -211,110 +204,6 @@ public class ApkUpdaterPlugin extends Plugin {
                 }
                 if (zipFile != null && zipFile.exists()) {
                     zipFile.delete();
-                }
-            }
-        }).start();
-    }
-
-    @PluginMethod
-    public void downloadAndInstall(PluginCall call) {
-        final String rawUrl = call.getString("url", "");
-        if (rawUrl == null || !rawUrl.startsWith("https://")) {
-            call.reject("URL APK invalide.");
-            return;
-        }
-
-        final Context context = getContext();
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O
-            && !context.getPackageManager().canRequestPackageInstalls()) {
-            Intent settingsIntent = new Intent(
-                Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
-                Uri.parse("package:" + context.getPackageName())
-            );
-            settingsIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-            context.startActivity(settingsIntent);
-            call.reject("PERMISSION_REQUIRED");
-            return;
-        }
-
-        new Thread(() -> {
-            HttpURLConnection conn = null;
-            File apkFile = null;
-            try {
-                conn = openFollowingRedirects(rawUrl);
-                int totalLength = conn.getContentLength();
-                apkFile = new File(context.getCacheDir(), "mescartes-update.apk");
-
-                try (
-                    InputStream input = new BufferedInputStream(conn.getInputStream());
-                    FileOutputStream output = new FileOutputStream(apkFile)
-                ) {
-                    byte[] buffer = new byte[16384];
-                    long downloaded = 0;
-                    int lastPercent = -1;
-                    int count;
-                    while ((count = input.read(buffer)) != -1) {
-                        downloaded += count;
-                        output.write(buffer, 0, count);
-                        if (totalLength > 0) {
-                            int percent = (int) ((downloaded * 95L) / totalLength);
-                            if (percent != lastPercent) {
-                                lastPercent = percent;
-                                emitProgress(percent);
-                            }
-                        }
-                    }
-                    output.flush();
-                }
-
-                PackageInstaller packageInstaller = context.getPackageManager().getPackageInstaller();
-                PackageInstaller.SessionParams params = new PackageInstaller.SessionParams(
-                    PackageInstaller.SessionParams.MODE_FULL_INSTALL
-                );
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                    params.setRequireUserAction(PackageInstaller.SessionParams.USER_ACTION_NOT_REQUIRED);
-                }
-
-                int sessionId = packageInstaller.createSession(params);
-                try (PackageInstaller.Session session = packageInstaller.openSession(sessionId)) {
-                    try (
-                        OutputStream out = session.openWrite("base.apk", 0, apkFile.length());
-                        InputStream in = new FileInputStream(apkFile)
-                    ) {
-                        byte[] buf = new byte[16384];
-                        int len;
-                        while ((len = in.read(buf)) != -1) {
-                            out.write(buf, 0, len);
-                        }
-                        session.fsync(out);
-                    }
-
-                    Intent callbackIntent = new Intent(context, InstallResultReceiver.class);
-                    int piFlags = PendingIntent.FLAG_UPDATE_CURRENT;
-                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                        piFlags |= PendingIntent.FLAG_MUTABLE;
-                    }
-                    PendingIntent pendingIntent = PendingIntent.getBroadcast(
-                        context,
-                        sessionId,
-                        callbackIntent,
-                        piFlags
-                    );
-                    session.commit(pendingIntent.getIntentSender());
-                }
-
-                emitProgress(100);
-                JSObject res = new JSObject();
-                res.put("started", true);
-                call.resolve(res);
-            } catch (Exception err) {
-                call.reject("Erreur installation APK: " + err.getMessage());
-            } finally {
-                if (conn != null) {
-                    conn.disconnect();
-                }
-                if (apkFile != null && apkFile.exists()) {
-                    apkFile.delete();
                 }
             }
         }).start();

@@ -46,7 +46,6 @@ public class WidgetCardArt {
             try {
                 return Color.parseColor(secondaryHex.trim());
             } catch (IllegalArgumentException ignored) {
-                // Utilise l'assombrissement ci-dessous
             }
         }
         return Color.rgb(
@@ -137,7 +136,6 @@ public class WidgetCardArt {
         border.setColor(Color.argb(56, 255, 255, 255));
         canvas.drawRoundRect(rect, radius, radius, border);
 
-        // Pastille monogramme blanche en haut a gauche
         float pad = Math.round(width * 0.09f);
         float badgeSize = Math.max(46f, Math.round(width * 0.27f));
         float badgeRadius = Math.round(badgeSize * 0.28f);

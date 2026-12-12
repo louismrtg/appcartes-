@@ -29,7 +29,6 @@ interface RemoteReleaseInfo {
 }
 
 interface ApkUpdaterPluginInterface {
-  downloadAndInstall(options: { url: string }): Promise<{ started: boolean }>;
   downloadAndApplyOta(options: { url: string; version: string }): Promise<{ applied: boolean }>;
   addListener(
     eventName: 'downloadProgress',
@@ -95,7 +94,6 @@ async function fetchFromVersionManifest(
   fallbackReleaseUrl: string
 ): Promise<RemoteReleaseInfo | null> {
   try {
-    // Requête GET simple sans en-tête personnalisé pour éviter tout preflight CORS et limite 60 req/h
     const response = await fetchWithTimeout(
       `https://raw.githubusercontent.com/${GITHUB_REPO}/main/version.json?t=${Date.now()}`,
       { cache: 'no-store' },
@@ -239,7 +237,6 @@ class UpdateServiceImpl {
     try {
       sessionStorage.setItem(DISMISSED_KEY, version);
     } catch {
-      // Non bloquant
     }
   }
 
@@ -254,7 +251,6 @@ class UpdateServiceImpl {
           onProgress?.(percent);
         });
 
-        // 1) Mise à jour OTA instantanée (sans installateur Android ni Play Protect)
         if (update.updateType === 'ota' && update.otaBundleUrl) {
           await ApkUpdater.downloadAndApplyOta({
             url: update.otaBundleUrl,
@@ -262,27 +258,10 @@ class UpdateServiceImpl {
           });
           return 'ota-applied';
         }
-
-        // 2) Fallback APK via PackageInstaller
-        if (update.apkUrl) {
-          await ApkUpdater.downloadAndInstall({ url: update.apkUrl });
-          return 'native-installer';
-        }
       } catch (err) {
         const msg = err instanceof Error ? err.message : String(err);
         if (msg.includes('PERMISSION_REQUIRED')) {
           return 'permission-required';
-        }
-        if (update.apkUrl) {
-          try {
-            await ApkUpdater.downloadAndInstall({ url: update.apkUrl });
-            return 'native-installer';
-          } catch (apkErr) {
-            const apkMsg = apkErr instanceof Error ? apkErr.message : String(apkErr);
-            if (apkMsg.includes('PERMISSION_REQUIRED')) {
-              return 'permission-required';
-            }
-          }
         }
       } finally {
         if (handle) {
@@ -291,7 +270,7 @@ class UpdateServiceImpl {
       }
     }
 
-    const fallbackUrl = update.apkUrl || update.releaseUrl;
+    const fallbackUrl = update.releaseUrl;
     window.open(fallbackUrl, '_blank', 'noopener,noreferrer');
     return 'browser';
   }

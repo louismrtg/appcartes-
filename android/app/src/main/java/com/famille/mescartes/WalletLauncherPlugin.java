@@ -34,7 +34,6 @@ public class WalletLauncherPlugin extends Plugin {
                 call.resolve(res);
                 return;
             } catch (Exception ignored) {
-                // Poursuit vers l'ouverture de Google Wallet
             }
         }
 

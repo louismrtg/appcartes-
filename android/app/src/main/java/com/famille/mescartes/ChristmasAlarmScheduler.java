@@ -50,7 +50,6 @@ public class ChristmasAlarmScheduler {
                 pendingIntent
             );
         } catch (Exception ignored) {
-            // Non bloquant
         }
     }
 }

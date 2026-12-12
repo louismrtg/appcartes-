@@ -7,7 +7,6 @@ dist-ssr
 .env
 .env.*
 
-# Android build artifacts (keep source config clean)
 android/.gradle
 android/local.properties
 android/build
@@ -16,3 +15,6 @@ android/captures
 android/.idea
 *.apk
 *.aab
+*.keystore
+*.jks
+*.p12
