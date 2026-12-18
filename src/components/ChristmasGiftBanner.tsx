@@ -14,7 +14,7 @@ const CHRISTMAS_LETTER_PARAGRAPHS = [
   'Passe un très beau Noël, je t’embrasse fort.',
 ];
 const CHRISTMAS_LETTER_SIGNATURE = 'Louis';
-const CHRISTMAS_WEB_PS = 'PS : Petit blocage côté Google pour le Play Store, donc l’appli tourne en ligne pour l’instant. Elle passera sur le Play Store dès qu’ils auront validé !';
+const CHRISTMAS_WEB_PS = 'PS : Petit blocage côté Google pour le Play Store, donc l’appli tourne en ligne et n’a pas toutes ses fonctionnalités pour l’instant. Elle passera sur le Play Store dès qu’ils auront validé !';
 
 interface SnowParticle {
   id: number;
