@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { Capacitor } from '@capacitor/core';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
   Check,
@@ -498,14 +499,25 @@ export const CardCheckoutModal: React.FC<CardCheckoutModalProps> = ({
           </AnimatePresence>
 
           <div className="flex items-center gap-2 max-w-xl mx-auto">
-            <button
-              type="button"
-              onClick={handleOpenGoogleWallet}
-              className="flex-1 h-12 px-4 rounded-2xl bg-white/95 hover:bg-white text-zinc-900 font-bold text-sm flex items-center justify-center gap-2.5 shadow-lg active:scale-[0.98] transition-all"
-            >
-              <CreditCard className="w-4 h-4" strokeWidth={2.2} />
-              <span>Payer · Google Wallet</span>
-            </button>
+            {Capacitor.isNativePlatform() ? (
+              <button
+                type="button"
+                onClick={handleOpenGoogleWallet}
+                className="flex-1 h-12 px-4 rounded-2xl bg-white/95 hover:bg-white text-zinc-900 font-bold text-sm flex items-center justify-center gap-2.5 shadow-lg active:scale-[0.98] transition-all"
+              >
+                <CreditCard className="w-4 h-4" strokeWidth={2.2} />
+                <span>Payer · Google Wallet</span>
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={() => setImmersive(true)}
+                className="flex-1 h-12 px-4 rounded-2xl bg-white/95 hover:bg-white text-zinc-900 font-bold text-sm flex items-center justify-center gap-2 shadow-lg active:scale-[0.98] transition-all"
+              >
+                <Maximize2 className="w-4 h-4" strokeWidth={2.2} />
+                <span>Code plein écran</span>
+              </button>
+            )}
 
             <button
               type="button"

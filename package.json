@@ -7,7 +7,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "tsc -b && vite build",
+    "build": "tsc -b && vite build && node scripts/generate-sw-manifest.mjs",
     "preview": "vite preview",
     "cap:sync": "npm run build && npx cap sync android && node scripts/configure-android.js",
     "android:prepare": "npx cap add android && npx cap sync android && node scripts/configure-android.js"

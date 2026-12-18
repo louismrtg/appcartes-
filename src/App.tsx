@@ -4,10 +4,12 @@ import { Capacitor } from '@capacitor/core';
 import { App as CapacitorApp } from '@capacitor/app';
 import {
   ArrowUpDown,
+  Bell,
   Check,
   ChevronRight,
   Clock,
   CreditCard,
+  Download,
   FolderPlus,
   LayoutGrid,
   List,
@@ -37,6 +39,7 @@ import { BrightnessService } from './services/BrightnessService';
 import { OrientationService } from './services/OrientationService';
 import { AvailableUpdate, UpdateService } from './services/UpdateService';
 import { LocationService, NearbyStoreMatch } from './services/LocationService';
+import { WebPushService } from './services/WebPushService';
 import { getAccent } from './utils/accentTheme';
 import { LoyaltyCardItem } from './components/LoyaltyCardItem';
 import { BrandLogo } from './components/BrandLogo';
@@ -73,6 +76,21 @@ const SORT_LABELS: Record<SortMode, string> = {
 const SORT_ORDER: SortMode[] = ['default', 'recent', 'most_used', 'alpha'];
 const LAYOUT_ORDER: CardLayoutMode[] = ['cards', 'grid', 'compact'];
 
+interface BeforeInstallPromptEvent extends Event {
+  prompt: () => Promise<void>;
+  userChoice: Promise<{ outcome: 'accepted' | 'dismissed' }>;
+}
+
+function hasChristmasQueryParam(): boolean {
+  if (typeof window === 'undefined') return false;
+  const params = new URLSearchParams(window.location.search);
+  return (
+    params.get('noel') === '1' ||
+    params.get('previewChristmas') === '1' ||
+    params.get('openChristmas') === '1'
+  );
+}
+
 function getTimeGreeting(userName?: string): string {
   const hour = new Date().getHours();
   const base = hour >= 5 && hour < 18 ? 'Bonjour' : 'Bonsoir';
@@ -104,11 +122,13 @@ export function App() {
   const [drawerOpen, setDrawerOpen] = useState(false);
 
   const [checkoutCard, setCheckoutCard] = useState<LoyaltyCard | null>(null);
-  const [addModalOpen, setAddModalOpen] = useState(false);
+  const [addModalOpen, setAddModalOpen] = useState<boolean>(() => {
+    if (typeof window === 'undefined') return false;
+    return new URLSearchParams(window.location.search).get('action') === 'add';
+  });
   const [editingCard, setEditingCard] = useState<LoyaltyCard | null>(null);
   const [settingsModalOpen, setSettingsModalOpen] = useState(false);
 
-  // Sélection multiple (appui long)
   const [selectedCardIds, setSelectedCardIds] = useState<string[]>([]);
   const [bulkCategoryOpen, setBulkCategoryOpen] = useState(false);
   const [confirmBulkDelete, setConfirmBulkDelete] = useState(false);
@@ -119,15 +139,20 @@ export function App() {
   const [availableUpdate, setAvailableUpdate] = useState<AvailableUpdate | null>(null);
   const [nearbyMatches, setNearbyMatches] = useState<NearbyStoreMatch[]>([]);
   const [dismissedNearbyIds, setDismissedNearbyIds] = useState<string[]>([]);
-  const [previewChristmas, setPreviewChristmas] = useState<boolean>(() => {
-    if (typeof window === 'undefined') return false;
-    const params = new URLSearchParams(window.location.search);
-    return params.get('previewChristmas') === '1' || params.get('openChristmas') === '1';
-  });
-  const [christmasModalForced, setChristmasModalForced] = useState<boolean>(() => {
-    if (typeof window === 'undefined') return false;
-    const params = new URLSearchParams(window.location.search);
-    return params.get('previewChristmas') === '1' || params.get('openChristmas') === '1';
+  const [previewChristmas, setPreviewChristmas] = useState<boolean>(() => hasChristmasQueryParam());
+  const [christmasModalForced, setChristmasModalForced] = useState<boolean>(() =>
+    hasChristmasQueryParam()
+  );
+  const [deferredInstallPrompt, setDeferredInstallPrompt] =
+    useState<BeforeInstallPromptEvent | null>(null);
+  const [webPushNeeded, setWebPushNeeded] = useState(false);
+  const [webPushBusy, setWebPushBusy] = useState(false);
+  const [pwaBannerDismissed, setPwaBannerDismissed] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem('mescartes_pwa_banner_dismissed') === '1';
+    } catch {
+      return false;
+    }
   });
 
   const backgroundTimestampRef = useRef<number | null>(null);
@@ -195,6 +220,9 @@ export function App() {
   }, [loading, settings.lockAppLandscape, checkoutCard]);
 
   const runUpdateCheck = useCallback(async (force: boolean) => {
+    if (!Capacitor.isNativePlatform()) {
+      return;
+    }
     const now = Date.now();
     if (!force && now - lastUpdateCheckRef.current < 10 * 60_000) {
       return;
@@ -397,7 +425,6 @@ export function App() {
     return () => media.removeEventListener('change', applyAppearance);
   }, [settings.theme, settings.largeText, settings.highContrast]);
 
-  // Deep-links depuis les Widgets Android (mescartes://card/<id>) et la notification de Noël (mescartes://christmas)
   useEffect(() => {
     if (loading) return;
     return WidgetService.subscribeDeepLinks(
@@ -417,6 +444,52 @@ export function App() {
       }
     );
   }, [loading, cards]);
+
+  useEffect(() => {
+    if (Capacitor.isNativePlatform() || typeof window === 'undefined') return;
+
+    let cancelled = false;
+    WebPushService.registerServiceWorker().then(async (reg) => {
+      if (cancelled || !reg) return;
+      await WebPushService.syncIfGranted();
+      if (cancelled) return;
+      if (WebPushService.isSupported() && WebPushService.getPermissionState() !== 'denied') {
+        const subscribed = await WebPushService.isSubscribed();
+        if (!cancelled && !subscribed) {
+          setWebPushNeeded(true);
+        }
+      }
+    });
+
+    const onBeforeInstall = (e: Event) => {
+      e.preventDefault();
+      setDeferredInstallPrompt(e as BeforeInstallPromptEvent);
+    };
+    const onAppInstalled = () => {
+      setDeferredInstallPrompt(null);
+    };
+    const onSwMessage = (event: MessageEvent) => {
+      if (event.data && event.data.type === 'OPEN_CHRISTMAS') {
+        setSettingsModalOpen(false);
+        setDrawerOpen(false);
+        setAddModalOpen(false);
+        setCheckoutCard(null);
+        setPreviewChristmas(true);
+        setChristmasModalForced(true);
+      }
+    };
+
+    window.addEventListener('beforeinstallprompt', onBeforeInstall);
+    window.addEventListener('appinstalled', onAppInstalled);
+    navigator.serviceWorker?.addEventListener('message', onSwMessage);
+
+    return () => {
+      cancelled = true;
+      window.removeEventListener('beforeinstallprompt', onBeforeInstall);
+      window.removeEventListener('appinstalled', onAppInstalled);
+      navigator.serviceWorker?.removeEventListener('message', onSwMessage);
+    };
+  }, []);
 
   useEffect(() => {
     if (!loading) {
@@ -1167,6 +1240,96 @@ export function App() {
             );
           })()}
 
+        {!Capacitor.isNativePlatform() &&
+          !selectionMode &&
+          !searchQuery.trim() &&
+          activeFilter === 'all' &&
+          !pwaBannerDismissed &&
+          (deferredInstallPrompt || webPushNeeded) && (
+            <div className="p-3.5 rounded-[22px] surface-card hc-surface space-y-2.5">
+              <div className="flex items-start justify-between gap-2.5">
+                <div className="flex items-start gap-2.5 min-w-0">
+                  <span className="w-9 h-9 rounded-xl bg-zinc-900 dark:bg-white text-white dark:text-zinc-900 flex items-center justify-center shrink-0">
+                    {deferredInstallPrompt ? (
+                      <Download className="w-4 h-4" strokeWidth={2.2} />
+                    ) : (
+                      <Bell className="w-4 h-4" strokeWidth={2.2} />
+                    )}
+                  </span>
+                  <div className="min-w-0">
+                    <p className="text-sm font-bold text-zinc-900 dark:text-white leading-snug">
+                      {deferredInstallPrompt
+                        ? 'Installer Mes Cartes sur l’écran d’accueil'
+                        : 'Activer les notifications'}
+                    </p>
+                    <p className="text-xs text-zinc-500 dark:text-zinc-400 hc-muted mt-0.5 leading-snug">
+                      {deferredInstallPrompt && webPushNeeded
+                        ? 'Accès plein écran hors-ligne en caisse et réception des messages sur ce téléphone.'
+                        : deferredInstallPrompt
+                          ? 'Accès direct en plein écran, utilisable hors-ligne en magasin.'
+                          : 'Pour recevoir les rappels et messages importants directement sur ce téléphone.'}
+                    </p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setPwaBannerDismissed(true);
+                    try {
+                      localStorage.setItem('mescartes_pwa_banner_dismissed', '1');
+                    } catch {
+                    }
+                  }}
+                  className="w-7 h-7 rounded-full bg-zinc-100 dark:bg-zinc-800 flex items-center justify-center text-zinc-500 shrink-0"
+                  aria-label="Masquer"
+                >
+                  <X className="w-3.5 h-3.5" strokeWidth={2} />
+                </button>
+              </div>
+
+              <div className="flex flex-wrap gap-2">
+                {deferredInstallPrompt && (
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      const promptEvent = deferredInstallPrompt;
+                      setDeferredInstallPrompt(null);
+                      await promptEvent.prompt();
+                      await promptEvent.userChoice.catch(() => {});
+                    }}
+                    className={`flex-1 min-w-[160px] py-2.5 px-3.5 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 shadow-sm active:scale-[0.98] transition-transform ${accent.primaryBtn}`}
+                  >
+                    <Download className="w-3.5 h-3.5" strokeWidth={2.2} />
+                    Installer l’application
+                  </button>
+                )}
+
+                {webPushNeeded && (
+                  <button
+                    type="button"
+                    disabled={webPushBusy}
+                    onClick={async () => {
+                      setWebPushBusy(true);
+                      const res = await WebPushService.subscribe();
+                      setWebPushBusy(false);
+                      if (res.ok || WebPushService.getPermissionState() === 'denied') {
+                        setWebPushNeeded(false);
+                      }
+                    }}
+                    className={`flex-1 min-w-[160px] py-2.5 px-3.5 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 shadow-sm disabled:opacity-50 active:scale-[0.98] transition-transform ${
+                      deferredInstallPrompt
+                        ? 'bg-[#F3F1EC] dark:bg-[#111113] border border-zinc-200 dark:border-zinc-800 text-zinc-900 dark:text-white'
+                        : accent.primaryBtn
+                    }`}
+                  >
+                    <Bell className="w-3.5 h-3.5" strokeWidth={2.2} />
+                    {webPushBusy ? 'Activation...' : 'Activer les notifications'}
+                  </button>
+                )}
+              </div>
+            </div>
+          )}
+
         <ChristmasGiftBanner
           accentColor={settings.accentColor}
           forcePreview={previewChristmas}
@@ -1175,9 +1338,15 @@ export function App() {
           onClosePreview={() => {
             setPreviewChristmas(false);
             setChristmasModalForced(false);
+            if (typeof window !== 'undefined' && window.location.search) {
+              window.history.replaceState({}, '', window.location.pathname);
+            }
           }}
           onModalClosed={() => {
             setChristmasModalForced(false);
+            if (typeof window !== 'undefined' && window.location.search) {
+              window.history.replaceState({}, '', window.location.pathname);
+            }
             if (previewChristmas && (selectionMode || searchQuery.trim().length > 0 || activeFilter !== 'all')) {
               setPreviewChristmas(false);
             }
