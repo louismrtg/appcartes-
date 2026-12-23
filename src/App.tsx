@@ -4,12 +4,10 @@ import { Capacitor } from '@capacitor/core';
 import { App as CapacitorApp } from '@capacitor/app';
 import {
   ArrowUpDown,
-  Bell,
   Check,
   ChevronRight,
   Clock,
   CreditCard,
-  Download,
   FolderPlus,
   LayoutGrid,
   List,
@@ -39,7 +37,6 @@ import { BrightnessService } from './services/BrightnessService';
 import { OrientationService } from './services/OrientationService';
 import { AvailableUpdate, UpdateService } from './services/UpdateService';
 import { LocationService, NearbyStoreMatch } from './services/LocationService';
-import { WebPushService } from './services/WebPushService';
 import { getAccent } from './utils/accentTheme';
 import { LoyaltyCardItem } from './components/LoyaltyCardItem';
 import { BrandLogo } from './components/BrandLogo';
@@ -76,21 +73,6 @@ const SORT_LABELS: Record<SortMode, string> = {
 const SORT_ORDER: SortMode[] = ['default', 'recent', 'most_used', 'alpha'];
 const LAYOUT_ORDER: CardLayoutMode[] = ['cards', 'grid', 'compact'];
 
-interface BeforeInstallPromptEvent extends Event {
-  prompt: () => Promise<void>;
-  userChoice: Promise<{ outcome: 'accepted' | 'dismissed' }>;
-}
-
-function hasChristmasQueryParam(): boolean {
-  if (typeof window === 'undefined') return false;
-  const params = new URLSearchParams(window.location.search);
-  return (
-    params.get('noel') === '1' ||
-    params.get('previewChristmas') === '1' ||
-    params.get('openChristmas') === '1'
-  );
-}
-
 function getTimeGreeting(userName?: string): string {
   const hour = new Date().getHours();
   const base = hour >= 5 && hour < 18 ? 'Bonjour' : 'Bonsoir';
@@ -122,10 +104,7 @@ export function App() {
   const [drawerOpen, setDrawerOpen] = useState(false);
 
   const [checkoutCard, setCheckoutCard] = useState<LoyaltyCard | null>(null);
-  const [addModalOpen, setAddModalOpen] = useState<boolean>(() => {
-    if (typeof window === 'undefined') return false;
-    return new URLSearchParams(window.location.search).get('action') === 'add';
-  });
+  const [addModalOpen, setAddModalOpen] = useState(false);
   const [editingCard, setEditingCard] = useState<LoyaltyCard | null>(null);
   const [settingsModalOpen, setSettingsModalOpen] = useState(false);
 
@@ -139,20 +118,15 @@ export function App() {
   const [availableUpdate, setAvailableUpdate] = useState<AvailableUpdate | null>(null);
   const [nearbyMatches, setNearbyMatches] = useState<NearbyStoreMatch[]>([]);
   const [dismissedNearbyIds, setDismissedNearbyIds] = useState<string[]>([]);
-  const [previewChristmas, setPreviewChristmas] = useState<boolean>(() => hasChristmasQueryParam());
-  const [christmasModalForced, setChristmasModalForced] = useState<boolean>(() =>
-    hasChristmasQueryParam()
-  );
-  const [deferredInstallPrompt, setDeferredInstallPrompt] =
-    useState<BeforeInstallPromptEvent | null>(null);
-  const [webPushNeeded, setWebPushNeeded] = useState(false);
-  const [webPushBusy, setWebPushBusy] = useState(false);
-  const [pwaBannerDismissed, setPwaBannerDismissed] = useState<boolean>(() => {
-    try {
-      return localStorage.getItem('mescartes_pwa_banner_dismissed') === '1';
-    } catch {
-      return false;
-    }
+  const [previewChristmas, setPreviewChristmas] = useState<boolean>(() => {
+    if (typeof window === 'undefined') return false;
+    const params = new URLSearchParams(window.location.search);
+    return params.get('previewChristmas') === '1' || params.get('openChristmas') === '1';
+  });
+  const [christmasModalForced, setChristmasModalForced] = useState<boolean>(() => {
+    if (typeof window === 'undefined') return false;
+    const params = new URLSearchParams(window.location.search);
+    return params.get('previewChristmas') === '1' || params.get('openChristmas') === '1';
   });
 
   const backgroundTimestampRef = useRef<number | null>(null);
@@ -209,7 +183,6 @@ export function App() {
     };
   }, [reloadDatabase, canLockDevice]);
 
-  // Verrouillage global en Paysage si activé dans les paramètres
   useEffect(() => {
     if (loading || checkoutCard) return;
     if (settings.lockAppLandscape) {
@@ -220,9 +193,6 @@ export function App() {
   }, [loading, settings.lockAppLandscape, checkoutCard]);
 
   const runUpdateCheck = useCallback(async (force: boolean) => {
-    if (!Capacitor.isNativePlatform()) {
-      return;
-    }
     const now = Date.now();
     if (!force && now - lastUpdateCheckRef.current < 10 * 60_000) {
       return;
@@ -246,7 +216,6 @@ export function App() {
           return;
         }
       } catch {
-        // Repli sur la fenetre de proposition
       } finally {
         otaAutoApplyingRef.current = false;
       }
@@ -257,7 +226,6 @@ export function App() {
     }
   }, []);
 
-  // Verrouillage automatique après 30 secondes en arrière-plan + vérification OTA au retour
   useEffect(() => {
     const handleBackground = () => {
       backgroundTimestampRef.current = Date.now();
@@ -315,7 +283,6 @@ export function App() {
     };
   }, [settings, canLockDevice, runUpdateCheck]);
 
-  // Gestion unifiée du bouton Retour Android (et Échap sur desktop) sur toute l'application
   const handleBackActionRef = useRef<() => void>(() => {});
   handleBackActionRef.current = () => {
     if (appLocked) {
@@ -406,7 +373,6 @@ export function App() {
     };
   }, []);
 
-  // Thème Clair / Sombre / Système + Options d'accessibilité
   useEffect(() => {
     const applyAppearance = () => {
       const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
@@ -446,58 +412,11 @@ export function App() {
   }, [loading, cards]);
 
   useEffect(() => {
-    if (Capacitor.isNativePlatform() || typeof window === 'undefined') return;
-
-    let cancelled = false;
-    WebPushService.registerServiceWorker().then(async (reg) => {
-      if (cancelled || !reg) return;
-      await WebPushService.syncIfGranted();
-      if (cancelled) return;
-      if (WebPushService.isSupported() && WebPushService.getPermissionState() !== 'denied') {
-        const subscribed = await WebPushService.isSubscribed();
-        if (!cancelled && !subscribed) {
-          setWebPushNeeded(true);
-        }
-      }
-    });
-
-    const onBeforeInstall = (e: Event) => {
-      e.preventDefault();
-      setDeferredInstallPrompt(e as BeforeInstallPromptEvent);
-    };
-    const onAppInstalled = () => {
-      setDeferredInstallPrompt(null);
-    };
-    const onSwMessage = (event: MessageEvent) => {
-      if (event.data && event.data.type === 'OPEN_CHRISTMAS') {
-        setSettingsModalOpen(false);
-        setDrawerOpen(false);
-        setAddModalOpen(false);
-        setCheckoutCard(null);
-        setPreviewChristmas(true);
-        setChristmasModalForced(true);
-      }
-    };
-
-    window.addEventListener('beforeinstallprompt', onBeforeInstall);
-    window.addEventListener('appinstalled', onAppInstalled);
-    navigator.serviceWorker?.addEventListener('message', onSwMessage);
-
-    return () => {
-      cancelled = true;
-      window.removeEventListener('beforeinstallprompt', onBeforeInstall);
-      window.removeEventListener('appinstalled', onAppInstalled);
-      navigator.serviceWorker?.removeEventListener('message', onSwMessage);
-    };
-  }, []);
-
-  useEffect(() => {
     if (!loading) {
       WidgetService.syncPinnedCards(cards);
     }
   }, [cards, loading]);
 
-  // Vérification automatique à chaque lancement (OTA appliquée silencieusement si possible)
   useEffect(() => {
     if (loading || appLocked) return;
     const timer = window.setTimeout(() => {
@@ -517,7 +436,6 @@ export function App() {
     return map;
   }, [folders]);
 
-  // Détection non bloquante jusqu'à 3 magasins en 3 branches (Local hors-ligne -> OSM Overpass -> Apprentissage au clic)
   const runStoreDetection = useCallback(async () => {
     if (loading || appLocked || settings.autoDetectStore === false) {
       if (settings.autoDetectStore === false) {
@@ -578,7 +496,6 @@ export function App() {
     };
   }, [loading, appLocked, settings.autoDetectStore, cards, folderMap, unlockedPrivateFolders]);
 
-  // Relance silencieuse de la détection au retour d'arrière-plan (après 90 s)
   useEffect(() => {
     const onFocusOrVisible = () => {
       if (document.visibilityState === 'visible' && Date.now() - lastStoreDetectRef.current > 90_000) {
@@ -680,7 +597,6 @@ export function App() {
             return (a.customName || a.brandName).localeCompare(b.customName || b.brandName, 'fr');
           });
 
-    // Remonte les cartes des magasins détectés en tête de grille (dans l'ordre de proximité)
     if (activeFilter === 'all' && !q && activeNearbyMatches.length > 0) {
       for (let i = activeNearbyMatches.length - 1; i >= 0; i--) {
         const matchId = activeNearbyMatches[i].card.id;
@@ -759,7 +675,6 @@ export function App() {
       await HapticService.tap(settings.hapticIntensity);
       let targetCard = card;
 
-      // Branche 3 : apprentissage local automatique au clic sur « Ouvrir » ou sur la carte si source OSM
       const osmMatch = nearbyMatches.find(
         (m) => m.source === 'osm' && m.card.id === card.id
       );
@@ -985,7 +900,6 @@ export function App() {
     <div
       className="relative min-h-screen bg-[#F3F1EC] dark:bg-[#111113] text-zinc-900 dark:text-zinc-100 flex flex-col transition-colors duration-200"
     >
-      {/* En-tête éditorial chaleureux */}
       <header className="relative z-10 max-w-3xl w-full mx-auto px-5 pt-4 pb-2 safe-top">
         <div className="flex items-end justify-between gap-3">
           <div className="min-w-0">
@@ -1034,7 +948,6 @@ export function App() {
           </div>
         </div>
 
-        {/* Barre rapide de catégories avec icônes duotone */}
         {settings.showCategoryBar !== false && !selectionMode && cards.length > 0 && (
           <div
             data-horizontal-scroll="true"
@@ -1102,7 +1015,6 @@ export function App() {
         )}
       </header>
 
-      {/* Portefeuille */}
       <main className="relative z-10 flex-1 max-w-3xl w-full mx-auto px-5 pt-2 pb-32 space-y-5">
         {!selectionMode &&
           !searchQuery.trim() &&
@@ -1113,7 +1025,6 @@ export function App() {
             const primaryName = primary.card.customName || primary.card.brandName;
             return (
               <div className="space-y-2.5">
-                {/* Carte détectée #1 aux couleurs exactes de sa carte, sur 2 lignes complètes */}
                 <div
                   className="relative overflow-hidden rounded-[24px] p-4 text-white card-grain card-rim space-y-3"
                   style={{
@@ -1167,7 +1078,6 @@ export function App() {
                   </button>
                 </div>
 
-                {/* Autres magasins à proximité (jusqu'à 3 au total), chacun dans la couleur de sa carte */}
                 {secondary.length > 0 && (
                   <div className="space-y-2">
                     <p className="px-1 text-[11px] font-bold uppercase tracking-wider text-zinc-500 dark:text-zinc-400 hc-muted">
@@ -1240,96 +1150,6 @@ export function App() {
             );
           })()}
 
-        {!Capacitor.isNativePlatform() &&
-          !selectionMode &&
-          !searchQuery.trim() &&
-          activeFilter === 'all' &&
-          !pwaBannerDismissed &&
-          (deferredInstallPrompt || webPushNeeded) && (
-            <div className="p-3.5 rounded-[22px] surface-card hc-surface space-y-2.5">
-              <div className="flex items-start justify-between gap-2.5">
-                <div className="flex items-start gap-2.5 min-w-0">
-                  <span className="w-9 h-9 rounded-xl bg-zinc-900 dark:bg-white text-white dark:text-zinc-900 flex items-center justify-center shrink-0">
-                    {deferredInstallPrompt ? (
-                      <Download className="w-4 h-4" strokeWidth={2.2} />
-                    ) : (
-                      <Bell className="w-4 h-4" strokeWidth={2.2} />
-                    )}
-                  </span>
-                  <div className="min-w-0">
-                    <p className="text-sm font-bold text-zinc-900 dark:text-white leading-snug">
-                      {deferredInstallPrompt
-                        ? 'Installer Mes Cartes sur l’écran d’accueil'
-                        : 'Activer les notifications'}
-                    </p>
-                    <p className="text-xs text-zinc-500 dark:text-zinc-400 hc-muted mt-0.5 leading-snug">
-                      {deferredInstallPrompt && webPushNeeded
-                        ? 'Accès plein écran hors-ligne en caisse et réception des messages sur ce téléphone.'
-                        : deferredInstallPrompt
-                          ? 'Accès direct en plein écran, utilisable hors-ligne en magasin.'
-                          : 'Pour recevoir les rappels et messages importants directement sur ce téléphone.'}
-                    </p>
-                  </div>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setPwaBannerDismissed(true);
-                    try {
-                      localStorage.setItem('mescartes_pwa_banner_dismissed', '1');
-                    } catch {
-                    }
-                  }}
-                  className="w-7 h-7 rounded-full bg-zinc-100 dark:bg-zinc-800 flex items-center justify-center text-zinc-500 shrink-0"
-                  aria-label="Masquer"
-                >
-                  <X className="w-3.5 h-3.5" strokeWidth={2} />
-                </button>
-              </div>
-
-              <div className="flex flex-wrap gap-2">
-                {deferredInstallPrompt && (
-                  <button
-                    type="button"
-                    onClick={async () => {
-                      const promptEvent = deferredInstallPrompt;
-                      setDeferredInstallPrompt(null);
-                      await promptEvent.prompt();
-                      await promptEvent.userChoice.catch(() => {});
-                    }}
-                    className={`flex-1 min-w-[160px] py-2.5 px-3.5 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 shadow-sm active:scale-[0.98] transition-transform ${accent.primaryBtn}`}
-                  >
-                    <Download className="w-3.5 h-3.5" strokeWidth={2.2} />
-                    Installer l’application
-                  </button>
-                )}
-
-                {webPushNeeded && (
-                  <button
-                    type="button"
-                    disabled={webPushBusy}
-                    onClick={async () => {
-                      setWebPushBusy(true);
-                      const res = await WebPushService.subscribe();
-                      setWebPushBusy(false);
-                      if (res.ok || WebPushService.getPermissionState() === 'denied') {
-                        setWebPushNeeded(false);
-                      }
-                    }}
-                    className={`flex-1 min-w-[160px] py-2.5 px-3.5 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 shadow-sm disabled:opacity-50 active:scale-[0.98] transition-transform ${
-                      deferredInstallPrompt
-                        ? 'bg-[#F3F1EC] dark:bg-[#111113] border border-zinc-200 dark:border-zinc-800 text-zinc-900 dark:text-white'
-                        : accent.primaryBtn
-                    }`}
-                  >
-                    <Bell className="w-3.5 h-3.5" strokeWidth={2.2} />
-                    {webPushBusy ? 'Activation...' : 'Activer les notifications'}
-                  </button>
-                )}
-              </div>
-            </div>
-          )}
-
         <ChristmasGiftBanner
           accentColor={settings.accentColor}
           forcePreview={previewChristmas}
@@ -1338,15 +1158,9 @@ export function App() {
           onClosePreview={() => {
             setPreviewChristmas(false);
             setChristmasModalForced(false);
-            if (typeof window !== 'undefined' && window.location.search) {
-              window.history.replaceState({}, '', window.location.pathname);
-            }
           }}
           onModalClosed={() => {
             setChristmasModalForced(false);
-            if (typeof window !== 'undefined' && window.location.search) {
-              window.history.replaceState({}, '', window.location.pathname);
-            }
             if (previewChristmas && (selectionMode || searchQuery.trim().length > 0 || activeFilter !== 'all')) {
               setPreviewChristmas(false);
             }
@@ -1356,7 +1170,6 @@ export function App() {
           }}
         />
 
-        {/* Bandeau discret d'expiration proche */}
         {expiringSoonCards.length > 0 && !selectionMode && !searchQuery.trim() && (
           <button
             type="button"
@@ -1379,7 +1192,6 @@ export function App() {
           </button>
         )}
 
-        {/* Section Récemment ouvertes */}
         <AnimatePresence>
           {recentCards.length > 0 && (
             <motion.section
@@ -1431,7 +1243,6 @@ export function App() {
           )}
         </AnimatePresence>
 
-        {/* Liste / Grille principale */}
         {visibleCards.length === 0 ? (
           <motion.div
             initial={{ opacity: 0, y: 10 }}
@@ -1543,7 +1354,6 @@ export function App() {
         )}
       </main>
 
-      {/* Dock inférieur flottant pleine largeur */}
       <div className="fixed bottom-0 inset-x-0 z-30 pointer-events-none safe-bottom">
         <div className="max-w-3xl mx-auto px-3 pb-2 pt-1">
           <div className="pointer-events-auto rounded-[24px] dock-surface hc-surface backdrop-blur-xl p-2">
@@ -1641,7 +1451,6 @@ export function App() {
         </div>
       </div>
 
-      {/* Tiroir de navigation gauche (toujours monté pour ouverture instantanée) */}
       <NavigationDrawer
         isOpen={drawerOpen}
         onClose={() => setDrawerOpen(false)}
@@ -1659,7 +1468,6 @@ export function App() {
         onOpenSettings={() => setSettingsModalOpen(true)}
       />
 
-      {/* Mode Caisse */}
       <Suspense fallback={null}>
         <AnimatePresence>
           {checkoutCard && (
@@ -1688,7 +1496,6 @@ export function App() {
         </AnimatePresence>
       </Suspense>
 
-      {/* Ajout / Édition de carte */}
       <Suspense fallback={null}>
         <AnimatePresence>
           {addModalOpen && (
@@ -1714,7 +1521,6 @@ export function App() {
         </AnimatePresence>
       </Suspense>
 
-      {/* Catégories en lot (Mode Sélection) */}
       <Suspense fallback={null}>
         <AnimatePresence>
           {bulkCategoryOpen && selectionMode && (
@@ -1729,7 +1535,6 @@ export function App() {
         </AnimatePresence>
       </Suspense>
 
-      {/* Paramètres */}
       <Suspense fallback={null}>
         <AnimatePresence>
           {settingsModalOpen && (
@@ -1752,7 +1557,6 @@ export function App() {
         </AnimatePresence>
       </Suspense>
 
-      {/* Écran de verrouillage global */}
       <Suspense fallback={null}>
         <AnimatePresence>
           {appLocked && (
@@ -1776,7 +1580,6 @@ export function App() {
         </AnimatePresence>
       </Suspense>
 
-      {/* Verrouillage dossier privé */}
       <Suspense fallback={null}>
         <AnimatePresence>
           {pendingPrivateFolderId && (
@@ -1808,7 +1611,6 @@ export function App() {
         </AnimatePresence>
       </Suspense>
 
-      {/* Pop-up de mise à jour GitHub (OTA instantanée ou APK) */}
       <Suspense fallback={null}>
         <AnimatePresence>
           {availableUpdate && (

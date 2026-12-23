@@ -1,5 +1,4 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Capacitor } from '@capacitor/core';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
   Check,
@@ -147,7 +146,6 @@ export const CardCheckoutModal: React.FC<CardCheckoutModalProps> = ({
       BrightnessService.restore();
       OrientationService.restorePortrait(keepAppLandscapeRef.current);
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const handleOpenGoogleWallet = async () => {
@@ -184,7 +182,6 @@ export const CardCheckoutModal: React.FC<CardCheckoutModalProps> = ({
       setCopied(true);
       setTimeout(() => setCopied(false), 1800);
     } catch {
-      // Non bloquant
     }
   };
 
@@ -217,7 +214,6 @@ export const CardCheckoutModal: React.FC<CardCheckoutModalProps> = ({
           : `linear-gradient(155deg, ${card.primaryColor} 0%, ${card.secondaryColor} 100%)`,
       }}
     >
-      {/* En-tête compact pleine largeur */}
       {!immersive && (
         <header className="relative z-10 px-4 sm:px-6 pt-2 pb-1.5 flex items-center justify-between gap-2 text-white shrink-0">
           <div className="flex items-center gap-2.5 min-w-0">
@@ -282,7 +278,6 @@ export const CardCheckoutModal: React.FC<CardCheckoutModalProps> = ({
         </header>
       )}
 
-      {/* Édition rapide du solde (carte cadeau / avoir) */}
       {!immersive && editingBalance && (
         <form
           onSubmit={handleSaveQuickBalance}
@@ -312,7 +307,6 @@ export const CardCheckoutModal: React.FC<CardCheckoutModalProps> = ({
         </form>
       )}
 
-      {/* Bouton discret pour quitter le plein écran pur */}
       {immersive && (
         <button
           type="button"
@@ -324,7 +318,6 @@ export const CardCheckoutModal: React.FC<CardCheckoutModalProps> = ({
         </button>
       )}
 
-      {/* Zone centrale pleine largeur */}
       <main
         onTouchStart={handleCheckoutTouchStart}
         onTouchEnd={handleCheckoutTouchEnd}
@@ -373,7 +366,6 @@ export const CardCheckoutModal: React.FC<CardCheckoutModalProps> = ({
         )}
       </main>
 
-      {/* Pied de page épuré : Google Wallet + menu contextuel */}
       {!immersive && (
         <footer className="relative z-20 px-3 sm:px-6 pb-2.5 pt-1 w-full shrink-0">
           {walletNotice && (
@@ -499,25 +491,14 @@ export const CardCheckoutModal: React.FC<CardCheckoutModalProps> = ({
           </AnimatePresence>
 
           <div className="flex items-center gap-2 max-w-xl mx-auto">
-            {Capacitor.isNativePlatform() ? (
-              <button
-                type="button"
-                onClick={handleOpenGoogleWallet}
-                className="flex-1 h-12 px-4 rounded-2xl bg-white/95 hover:bg-white text-zinc-900 font-bold text-sm flex items-center justify-center gap-2.5 shadow-lg active:scale-[0.98] transition-all"
-              >
-                <CreditCard className="w-4 h-4" strokeWidth={2.2} />
-                <span>Payer · Google Wallet</span>
-              </button>
-            ) : (
-              <button
-                type="button"
-                onClick={() => setImmersive(true)}
-                className="flex-1 h-12 px-4 rounded-2xl bg-white/95 hover:bg-white text-zinc-900 font-bold text-sm flex items-center justify-center gap-2 shadow-lg active:scale-[0.98] transition-all"
-              >
-                <Maximize2 className="w-4 h-4" strokeWidth={2.2} />
-                <span>Code plein écran</span>
-              </button>
-            )}
+            <button
+              type="button"
+              onClick={handleOpenGoogleWallet}
+              className="flex-1 h-12 px-4 rounded-2xl bg-white/95 hover:bg-white text-zinc-900 font-bold text-sm flex items-center justify-center gap-2.5 shadow-lg active:scale-[0.98] transition-all"
+            >
+              <CreditCard className="w-4 h-4" strokeWidth={2.2} />
+              <span>Payer · Google Wallet</span>
+            </button>
 
             <button
               type="button"

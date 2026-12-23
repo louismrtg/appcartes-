@@ -2,21 +2,10 @@ import { Capacitor } from '@capacitor/core';
 import { ScreenBrightness } from '@capacitor-community/screen-brightness';
 import { KeepAwake } from '@capacitor-community/keep-awake';
 
-interface WebWakeLockSentinel {
-  release: () => Promise<void>;
-}
-
-interface NavigatorWithWakeLock {
-  wakeLock?: {
-    request: (type: 'screen') => Promise<WebWakeLockSentinel>;
-  };
-}
-
 class BrightnessServiceImpl {
   private savedBrightness: number | null = null;
   private isBoosted = false;
   private isWakeLocked = false;
-  private webWakeSentinel: WebWakeLockSentinel | null = null;
 
   async boostToMax(options: { maxBrightness: boolean; keepAwake: boolean }): Promise<{
     brightnessBoosted: boolean;
@@ -54,17 +43,8 @@ class BrightnessServiceImpl {
           console.warn('[BrightnessService] Impossible d’activer KeepAwake:', err);
         }
       } else {
-        try {
-          const nav = navigator as Navigator & NavigatorWithWakeLock;
-          if (nav.wakeLock && !this.webWakeSentinel) {
-            this.webWakeSentinel = await nav.wakeLock.request('screen');
-          }
-          this.isWakeLocked = true;
-          wakeLocked = true;
-        } catch {
-          this.isWakeLocked = true;
-          wakeLocked = false;
-        }
+        this.isWakeLocked = true;
+        wakeLocked = true;
       }
     }
 
@@ -92,12 +72,6 @@ class BrightnessServiceImpl {
         } catch (err) {
           console.warn('[BrightnessService] Erreur lors de la désactivation de KeepAwake:', err);
         }
-      } else if (this.webWakeSentinel) {
-        try {
-          await this.webWakeSentinel.release();
-        } catch {
-        }
-        this.webWakeSentinel = null;
       }
       this.isWakeLocked = false;
     }

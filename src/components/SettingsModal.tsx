@@ -1,8 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Capacitor } from '@capacitor/core';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
-  Bell,
   Check,
   CheckCircle2,
   ChevronDown,
@@ -50,7 +48,6 @@ import { HapticService } from '../services/HapticService';
 import { StorageService } from '../services/StorageService';
 import { LocationService } from '../services/LocationService';
 import { AvailableUpdate, UpdateService } from '../services/UpdateService';
-import { WebPushPermission, WebPushService } from '../services/WebPushService';
 import { SecurityLockModal } from './SecurityLockModal';
 import { BrandLogo } from './BrandLogo';
 import { ToggleSwitch } from './ToggleSwitch';
@@ -99,11 +96,6 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
     message: string;
     downloadUrl?: string;
   } | null>(null);
-  const [pushPerm, setPushPerm] = useState<WebPushPermission>(() =>
-    WebPushService.getPermissionState()
-  );
-  const [pushSubscribed, setPushSubscribed] = useState(false);
-  const [pushBusy, setPushBusy] = useState(false);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   const handleCheckUpdate = async () => {
@@ -150,10 +142,6 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
     });
     StorageService.getAutoBackupInfo().then(setAutoBackupInfo);
     LocationService.checkPermissionStatus().then(setLocationPerm);
-    if (!Capacitor.isNativePlatform() && WebPushService.isSupported()) {
-      setPushPerm(WebPushService.getPermissionState());
-      WebPushService.isSubscribed().then(setPushSubscribed);
-    }
   }, []);
 
   const showToast = (msg: string) => {
@@ -255,7 +243,6 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
             </div>
           )}
 
-          {/* Personnalisation essentielle */}
           <section className="space-y-2">
             <h3 className="text-[11px] font-bold uppercase tracking-wider text-zinc-500 dark:text-zinc-400 hc-muted px-1.5">
               Personnalisation
@@ -313,7 +300,6 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
             </div>
           </section>
 
-          {/* Apparence & Lisibilité */}
           <section className="space-y-2">
             <h3 className="text-[11px] font-bold uppercase tracking-wider text-zinc-500 dark:text-zinc-400 hc-muted px-1.5">
               Apparence &amp; Lisibilité
@@ -397,7 +383,6 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
             </div>
           </section>
 
-          {/* Sécurité Biométrique & PIN */}
           <section className="space-y-2">
             <h3 className="text-[11px] font-bold uppercase tracking-wider text-zinc-500 dark:text-zinc-400 hc-muted px-1.5">
               Sécurité &amp; Biométrie
@@ -518,11 +503,10 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
             </div>
           </section>
 
-          {Capacitor.isNativePlatform() && (
-            <section className="space-y-2">
-              <h3 className="text-[11px] font-bold uppercase tracking-wider text-zinc-500 dark:text-zinc-400 hc-muted px-1.5">
-                Widgets &amp; Accès rapide
-              </h3>
+          <section className="space-y-2">
+            <h3 className="text-[11px] font-bold uppercase tracking-wider text-zinc-500 dark:text-zinc-400 hc-muted px-1.5">
+              Widgets &amp; Accès rapide
+            </h3>
 
             <div className="p-4 rounded-[22px] surface-card hc-surface space-y-4">
               <div className="flex items-start gap-3">
@@ -606,61 +590,6 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               )}
             </div>
           </section>
-          )}
-
-          {!Capacitor.isNativePlatform() && pushPerm !== 'unsupported' && (
-            <section className="space-y-2">
-              <h3 className="text-[11px] font-bold uppercase tracking-wider text-zinc-500 dark:text-zinc-400 hc-muted px-1.5">
-                Notifications
-              </h3>
-              <div className="p-4 rounded-[22px] surface-card hc-surface flex items-center justify-between gap-3">
-                <div className="flex items-center gap-3 min-w-0">
-                  <IconBadge bg="bg-amber-500/15 text-amber-600 dark:text-amber-400">
-                    <Bell className="w-4 h-4" strokeWidth={2} />
-                  </IconBadge>
-                  <div className="min-w-0">
-                    <p className="font-bold text-sm text-zinc-900 dark:text-white">
-                      Notifications de l’application
-                    </p>
-                    <p className="text-xs text-zinc-500 dark:text-zinc-400 hc-muted leading-snug">
-                      {pushSubscribed
-                        ? 'Activées sur cet appareil'
-                        : pushPerm === 'denied'
-                          ? 'Bloquées dans Chrome — réautorisez-les dans les paramètres du site'
-                          : 'Recevoir les rappels et messages importants sur ce téléphone'}
-                    </p>
-                  </div>
-                </div>
-                {pushSubscribed ? (
-                  <span className="px-3 py-1.5 rounded-xl bg-emerald-500/12 text-emerald-700 dark:text-emerald-300 text-xs font-bold shrink-0">
-                    Actif
-                  </span>
-                ) : (
-                  <button
-                    type="button"
-                    disabled={pushBusy || pushPerm === 'denied'}
-                    onClick={async () => {
-                      setPushBusy(true);
-                      const res = await WebPushService.subscribe();
-                      setPushPerm(WebPushService.getPermissionState());
-                      setPushSubscribed(res.ok || (await WebPushService.isSubscribed()));
-                      setPushBusy(false);
-                      showToast(
-                        res.ok
-                          ? 'Notifications activées sur cet appareil.'
-                          : res.reason === 'denied'
-                            ? 'Notifications bloquées dans les réglages du navigateur.'
-                            : 'Impossible d’activer les notifications pour le moment.'
-                      );
-                    }}
-                    className={`px-3.5 py-2 rounded-xl text-xs font-bold shrink-0 disabled:opacity-50 active:scale-95 transition-transform ${accent.primaryBtn}`}
-                  >
-                    {pushBusy ? 'Activation...' : 'Activer'}
-                  </button>
-                )}
-              </div>
-            </section>
-          )}
 
           <section className="space-y-2">
             <button
@@ -699,7 +628,6 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   transition={{ duration: 0.2 }}
                   className="overflow-hidden space-y-5 pt-2"
                 >
-                  {/* Affichage accueil */}
                   <div className="rounded-[22px] surface-card hc-surface divide-y divide-zinc-200/70 dark:divide-zinc-800/80">
                     <div className="p-4 space-y-3">
                       <div className="flex items-center gap-3 text-sm font-bold text-zinc-900 dark:text-white">
@@ -750,31 +678,28 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                     </div>
                   </div>
 
-                  {/* Mode Caisse, Orientation & Vibrations */}
                   <div className="rounded-[22px] surface-card hc-surface divide-y divide-zinc-200/70 dark:divide-zinc-800/80">
-                    {Capacitor.isNativePlatform() && (
-                      <div className="flex items-center justify-between p-4 gap-3">
-                        <div className="flex items-center gap-3 min-w-0">
-                          <IconBadge bg="bg-amber-500/15 text-amber-600 dark:text-amber-400">
-                            <Sun className="w-4 h-4" fill="currentColor" fillOpacity={0.2} strokeWidth={2} />
-                          </IconBadge>
-                          <div className="min-w-0">
-                            <span className="block font-bold text-sm text-zinc-900 dark:text-white">
-                              Luminosité 100 % automatique
-                            </span>
-                            <span className="block text-xs text-zinc-500 dark:text-zinc-400 hc-muted">
-                              Restaure le niveau d’origine à la fermeture
-                            </span>
-                          </div>
+                    <div className="flex items-center justify-between p-4 gap-3">
+                      <div className="flex items-center gap-3 min-w-0">
+                        <IconBadge bg="bg-amber-500/15 text-amber-600 dark:text-amber-400">
+                          <Sun className="w-4 h-4" fill="currentColor" fillOpacity={0.2} strokeWidth={2} />
+                        </IconBadge>
+                        <div className="min-w-0">
+                          <span className="block font-bold text-sm text-zinc-900 dark:text-white">
+                            Luminosité 100 % automatique
+                          </span>
+                          <span className="block text-xs text-zinc-500 dark:text-zinc-400 hc-muted">
+                            Restaure le niveau d’origine à la fermeture
+                          </span>
                         </div>
-                        <ToggleSwitch
-                          checked={settings.autoMaxBrightness}
-                          onChange={(v) => toggleSetting('autoMaxBrightness', v)}
-                          accentColor={settings.accentColor}
-                          label="Luminosité 100 %"
-                        />
                       </div>
-                    )}
+                      <ToggleSwitch
+                        checked={settings.autoMaxBrightness}
+                        onChange={(v) => toggleSetting('autoMaxBrightness', v)}
+                        accentColor={settings.accentColor}
+                        label="Luminosité 100 %"
+                      />
+                    </div>
 
                     <div className="p-4 space-y-3">
                       <div className="flex items-center gap-3">
@@ -1060,7 +985,6 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                     </div>
                   </div>
 
-                  {/* Sauvegarde automatique Android + Export/Import JSON */}
                   <div className="space-y-2.5">
                     <div className="p-4 rounded-[22px] surface-card hc-surface flex items-start gap-3">
                       <IconBadge bg="bg-emerald-500/15 text-emerald-600 dark:text-emerald-400">
@@ -1121,61 +1045,50 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                     </div>
                   </div>
 
-                  {Capacitor.isNativePlatform() ? (
-                    <div className="p-4 rounded-[22px] surface-card hc-surface space-y-3">
-                      <div className="flex items-center justify-between gap-2">
-                        <div>
-                          <p className="font-bold text-sm text-zinc-900 dark:text-white">
-                            Version v{APP_VERSION}
-                          </p>
-                          <p className="text-xs text-zinc-500 dark:text-zinc-400 hc-muted">
-                            Mises à jour automatiques au lancement
-                          </p>
-                        </div>
-                        <button
-                          type="button"
-                          disabled={checkingUpdate}
-                          onClick={handleCheckUpdate}
-                          className={`px-3.5 py-2.5 rounded-xl text-xs font-bold flex items-center gap-1.5 shrink-0 shadow-sm disabled:opacity-50 active:scale-95 transition-transform ${accent.primaryBtn}`}
-                        >
-                          {checkingUpdate ? (
-                            <Loader2 className="w-3.5 h-3.5 animate-spin" strokeWidth={2} />
-                          ) : (
-                            <RefreshCw className="w-3.5 h-3.5" strokeWidth={2} />
-                          )}
-                          Vérifier
-                        </button>
+                  <div className="p-4 rounded-[22px] surface-card hc-surface space-y-3">
+                    <div className="flex items-center justify-between gap-2">
+                      <div>
+                        <p className="font-bold text-sm text-zinc-900 dark:text-white">
+                          Version v{APP_VERSION}
+                        </p>
+                        <p className="text-xs text-zinc-500 dark:text-zinc-400 hc-muted">
+                          Mises à jour automatiques au lancement
+                        </p>
                       </div>
+                      <button
+                        type="button"
+                        disabled={checkingUpdate}
+                        onClick={handleCheckUpdate}
+                        className={`px-3.5 py-2.5 rounded-xl text-xs font-bold flex items-center gap-1.5 shrink-0 shadow-sm disabled:opacity-50 active:scale-95 transition-transform ${accent.primaryBtn}`}
+                      >
+                        {checkingUpdate ? (
+                          <Loader2 className="w-3.5 h-3.5 animate-spin" strokeWidth={2} />
+                        ) : (
+                          <RefreshCw className="w-3.5 h-3.5" strokeWidth={2} />
+                        )}
+                        Vérifier
+                      </button>
+                    </div>
 
-                      {updateStatus && (
-                        <div className="p-3 rounded-xl bg-[#F3F1EC] dark:bg-[#111113] border border-zinc-200/80 dark:border-zinc-800 space-y-2">
-                          <p className="text-xs text-zinc-700 dark:text-zinc-200 leading-relaxed">
-                            {updateStatus.message}
-                          </p>
-                          {updateStatus.downloadUrl && (
-                            <a
-                              href={updateStatus.downloadUrl}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold ${accent.primaryBtn}`}
-                            >
-                              <ExternalLink className="w-3.5 h-3.5" strokeWidth={2} />
-                              Ouvrir GitHub Releases
-                            </a>
-                          )}
-                        </div>
-                      )}
-                    </div>
-                  ) : (
-                    <div className="p-4 rounded-[22px] surface-card hc-surface">
-                      <p className="font-bold text-sm text-zinc-900 dark:text-white">
-                        Version web v{APP_VERSION}
-                      </p>
-                      <p className="text-xs text-zinc-500 dark:text-zinc-400 hc-muted mt-0.5">
-                        Mises à jour automatiques à l’ouverture · Mode hors-ligne actif
-                      </p>
-                    </div>
-                  )}
+                    {updateStatus && (
+                      <div className="p-3 rounded-xl bg-[#F3F1EC] dark:bg-[#111113] border border-zinc-200/80 dark:border-zinc-800 space-y-2">
+                        <p className="text-xs text-zinc-700 dark:text-zinc-200 leading-relaxed">
+                          {updateStatus.message}
+                        </p>
+                        {updateStatus.downloadUrl && (
+                          <a
+                            href={updateStatus.downloadUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold ${accent.primaryBtn}`}
+                          >
+                            <ExternalLink className="w-3.5 h-3.5" strokeWidth={2} />
+                            Ouvrir GitHub Releases
+                          </a>
+                        )}
+                      </div>
+                    )}
+                  </div>
                 </motion.div>
               )}
             </AnimatePresence>

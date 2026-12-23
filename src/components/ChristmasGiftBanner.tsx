@@ -2,7 +2,6 @@ import React, { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { AnimatePresence, motion } from 'framer-motion';
 import { Gift, Heart, X } from 'lucide-react';
-import { Capacitor } from '@capacitor/core';
 import { AccentColor } from '../types';
 
 const CHRISTMAS_LETTER_TITLE = 'Joyeux Noël Papa';
@@ -14,7 +13,6 @@ const CHRISTMAS_LETTER_PARAGRAPHS = [
   'Passe un très beau Noël, je t’embrasse fort.',
 ];
 const CHRISTMAS_LETTER_SIGNATURE = 'Louis';
-const CHRISTMAS_WEB_PS = 'PS : Petit blocage côté Google pour le Play Store, donc l’appli tourne en ligne et n’a pas toutes ses fonctionnalités pour l’instant. Elle passera sur le Play Store dès qu’ils auront validé !';
 
 interface SnowParticle {
   id: number;
@@ -60,7 +58,6 @@ export const ChristmasGiftBanner: React.FC<ChristmasGiftBannerProps> = ({
   onModalClosed,
   registerBackHandler,
 }) => {
-  const isWebVersion = !Capacitor.isNativePlatform();
   const now = new Date();
   const month = now.getMonth();
   const day = now.getDate();
@@ -220,12 +217,6 @@ export const ChristmasGiftBanner: React.FC<ChristmasGiftBannerProps> = ({
                   <p key={index}>{paragraph}</p>
                 ))}
               </div>
-
-              {isWebVersion && (
-                <p className="mt-4 font-handwriting text-[19px] sm:text-[21px] leading-[1.35] text-[#5C4B42]">
-                  {CHRISTMAS_WEB_PS}
-                </p>
-              )}
 
               <div className="mt-6 pt-4 border-t border-[#C9A66B]/30 flex items-center justify-between gap-3">
                 <span className="inline-flex items-center gap-2 font-handwriting text-[30px] font-bold text-[#6B1222] leading-none">
