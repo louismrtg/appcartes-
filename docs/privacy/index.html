@@ -1,0 +1,819 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="color-scheme" content="light dark" />
+  <meta name="description" content="Politique de confidentialité officielle de l'application Android Mes Cartes (com.famille.mescartes) éditée par Louis Martignon." />
+  <title>Politique de confidentialité — Mes Cartes</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0%25' y1='0%25' x2='100%25' y2='100%25'%3E%3Cstop offset='0%25' stop-color='%230B1120'/%3E%3Cstop offset='55%25' stop-color='%23172554'/%3E%3Cstop offset='100%25' stop-color='%231D4ED8'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='512' height='512' rx='116' fill='url(%23g)'/%3E%3Crect x='92' y='168' width='328' height='206' rx='32' fill='%23FFFFFF'/%3E%3Crect x='128' y='200' width='52' height='36' rx='10' fill='%232563EB'/%3E%3Crect x='128' y='274' width='256' height='66' rx='8' fill='%230F172A'/%3E%3C/svg%3E" />
+  <style>
+    :root {
+      --bg: #f6f7f9;
+      --surface: #ffffff;
+      --surface-muted: #f0f4ff;
+      --border: #e2e6ee;
+      --border-accent: #c7d7fe;
+      --text: #111827;
+      --text-secondary: #4b5563;
+      --text-muted: #6b7280;
+      --accent: #1d4ed8;
+      --accent-soft: #eff6ff;
+      --code-bg: #f1f5f9;
+      --shadow: 0 1px 2px rgba(15, 23, 42, 0.04), 0 8px 24px -12px rgba(15, 23, 42, 0.08);
+    }
+
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #0c0f16;
+        --surface: #131823;
+        --surface-muted: #162033;
+        --border: #232b3b;
+        --border-accent: #274073;
+        --text: #f3f4f6;
+        --text-secondary: #cbd5e1;
+        --text-muted: #94a3b8;
+        --accent: #60a5fa;
+        --accent-soft: #17233a;
+        --code-bg: #1e2636;
+        --shadow: 0 1px 2px rgba(0, 0, 0, 0.35), 0 14px 36px -18px rgba(0, 0, 0, 0.65);
+      }
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+    }
+
+    html {
+      scroll-behavior: smooth;
+    }
+
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, "Helvetica Neue", Arial, sans-serif;
+      font-size: 16px;
+      line-height: 1.65;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .container {
+      max-width: 760px;
+      margin: 0 auto;
+      padding: 32px 20px 64px;
+    }
+
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      margin-bottom: 24px;
+    }
+
+    .brand {
+      display: inline-flex;
+      align-items: center;
+      gap: 12px;
+      text-decoration: none;
+      color: inherit;
+    }
+
+    .brand-icon {
+      width: 40px;
+      height: 40px;
+      flex-shrink: 0;
+      border-radius: 10px;
+      box-shadow: 0 4px 12px rgba(29, 78, 216, 0.22);
+    }
+
+    .brand-text {
+      display: flex;
+      flex-direction: column;
+      line-height: 1.2;
+    }
+
+    .brand-name {
+      font-size: 15px;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+    }
+
+    .brand-sub {
+      font-size: 12px;
+      color: var(--text-muted);
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    }
+
+    .lang-switch {
+      display: inline-flex;
+      align-items: center;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 3px;
+      gap: 2px;
+      flex-shrink: 0;
+    }
+
+    .lang-btn {
+      appearance: none;
+      border: 0;
+      background: transparent;
+      color: var(--text-muted);
+      font: inherit;
+      font-size: 13px;
+      font-weight: 600;
+      padding: 5px 12px;
+      border-radius: 999px;
+      cursor: pointer;
+      transition: background-color 0.15s ease, color 0.15s ease;
+    }
+
+    .lang-btn:hover {
+      color: var(--text);
+    }
+
+    .lang-btn[aria-pressed="true"] {
+      background: var(--accent);
+      color: #ffffff;
+    }
+
+    @media (prefers-color-scheme: dark) {
+      .lang-btn[aria-pressed="true"] {
+        color: #0b1120;
+      }
+    }
+
+    .document {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 36px 36px 40px;
+      box-shadow: var(--shadow);
+    }
+
+    .doc-header {
+      padding-bottom: 24px;
+      border-bottom: 1px solid var(--border);
+      margin-bottom: 28px;
+    }
+
+    .eyebrow {
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--accent);
+      margin: 0 0 8px;
+    }
+
+    h1 {
+      margin: 0 0 18px;
+      font-size: 30px;
+      line-height: 1.2;
+      letter-spacing: -0.025em;
+    }
+
+    .meta-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px 24px;
+      margin: 0;
+      font-size: 14px;
+    }
+
+    .meta-item {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .meta-label {
+      color: var(--text-muted);
+      font-size: 12px;
+      font-weight: 600;
+    }
+
+    .meta-value {
+      color: var(--text);
+      font-weight: 500;
+      word-break: break-word;
+    }
+
+    .summary-box {
+      background: var(--surface-muted);
+      border: 1px solid var(--border-accent);
+      border-radius: 14px;
+      padding: 18px 20px;
+      margin-bottom: 30px;
+    }
+
+    .summary-title {
+      margin: 0 0 6px;
+      font-size: 14px;
+      font-weight: 700;
+      color: var(--accent);
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+    }
+
+    .summary-box p {
+      margin: 0;
+      color: var(--text);
+      font-size: 15px;
+    }
+
+    .toc {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin: 0 0 32px;
+      padding: 0;
+      list-style: none;
+    }
+
+    .toc a {
+      display: inline-block;
+      font-size: 13px;
+      font-weight: 500;
+      color: var(--text-secondary);
+      text-decoration: none;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      padding: 5px 11px;
+      border-radius: 8px;
+      transition: border-color 0.15s ease, color 0.15s ease;
+    }
+
+    .toc a:hover {
+      border-color: var(--accent);
+      color: var(--accent);
+    }
+
+    section {
+      padding-top: 8px;
+      margin-top: 28px;
+      border-top: 1px solid var(--border);
+    }
+
+    section:first-of-type {
+      margin-top: 0;
+      border-top: 0;
+      padding-top: 0;
+    }
+
+    h2 {
+      margin: 18px 0 12px;
+      font-size: 20px;
+      line-height: 1.3;
+      letter-spacing: -0.015em;
+    }
+
+    section:first-of-type h2 {
+      margin-top: 0;
+    }
+
+    p {
+      margin: 0 0 14px;
+      color: var(--text-secondary);
+    }
+
+    ul {
+      margin: 0 0 16px;
+      padding-left: 20px;
+      color: var(--text-secondary);
+    }
+
+    li {
+      margin-bottom: 8px;
+    }
+
+    strong {
+      color: var(--text);
+      font-weight: 600;
+    }
+
+    code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 0.87em;
+      background: var(--code-bg);
+      color: var(--text);
+      padding: 2px 6px;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+    }
+
+    a {
+      color: var(--accent);
+      text-decoration: none;
+    }
+
+    a:hover {
+      text-decoration: underline;
+    }
+
+    .table-wrap {
+      overflow-x: auto;
+      margin: 14px 0 18px;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 14px;
+      text-align: left;
+    }
+
+    thead {
+      background: var(--bg);
+    }
+
+    th, td {
+      padding: 12px 14px;
+      vertical-align: top;
+      border-bottom: 1px solid var(--border);
+    }
+
+    tbody tr:last-child td {
+      border-bottom: 0;
+    }
+
+    th {
+      font-size: 12px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--text-muted);
+    }
+
+    td {
+      color: var(--text-secondary);
+    }
+
+    .badge {
+      display: inline-block;
+      font-size: 11px;
+      font-weight: 700;
+      padding: 2px 7px;
+      border-radius: 999px;
+      background: var(--accent-soft);
+      color: var(--accent);
+      border: 1px solid var(--border-accent);
+      white-space: nowrap;
+    }
+
+    .contact-card {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 16px 18px;
+      margin-top: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      font-size: 15px;
+    }
+
+    .footer {
+      margin-top: 24px;
+      text-align: center;
+      font-size: 13px;
+      color: var(--text-muted);
+    }
+
+    [hidden] {
+      display: none !important;
+    }
+
+    @media (max-width: 600px) {
+      .container {
+        padding: 20px 14px 48px;
+      }
+
+      .document {
+        padding: 24px 20px 28px;
+        border-radius: 14px;
+      }
+
+      h1 {
+        font-size: 25px;
+      }
+
+      .meta-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header class="topbar">
+      <div class="brand">
+        <svg class="brand-icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" aria-hidden="true">
+          <defs>
+            <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
+              <stop offset="0%" stop-color="#0B1120"/>
+              <stop offset="55%" stop-color="#172554"/>
+              <stop offset="100%" stop-color="#1D4ED8"/>
+            </linearGradient>
+            <linearGradient id="backCard" x1="0%" y1="0%" x2="100%" y2="100%">
+              <stop offset="0%" stop-color="#60A5FA"/>
+              <stop offset="100%" stop-color="#2563EB"/>
+            </linearGradient>
+            <linearGradient id="frontCard" x1="0%" y1="0%" x2="100%" y2="100%">
+              <stop offset="0%" stop-color="#FFFFFF"/>
+              <stop offset="100%" stop-color="#E2E8F0"/>
+            </linearGradient>
+          </defs>
+          <rect width="512" height="512" rx="116" fill="url(#bg)"/>
+          <g transform="rotate(-8 256 248)">
+            <rect x="96" y="136" width="320" height="202" rx="30" fill="url(#backCard)" opacity="0.82"/>
+          </g>
+          <rect x="92" y="168" width="328" height="206" rx="32" fill="url(#frontCard)"/>
+          <rect x="128" y="200" width="52" height="36" rx="10" fill="#2563EB"/>
+          <rect x="198" y="206" width="128" height="12" rx="6" fill="#0F172A" opacity="0.85"/>
+          <rect x="198" y="226" width="84" height="8" rx="4" fill="#64748B" opacity="0.65"/>
+          <g fill="#0F172A">
+            <rect x="128" y="274" width="18" height="66" rx="4"/>
+            <rect x="156" y="274" width="10" height="66" rx="3"/>
+            <rect x="176" y="274" width="24" height="66" rx="4"/>
+            <rect x="210" y="274" width="12" height="66" rx="3"/>
+            <rect x="232" y="274" width="22" height="66" rx="4"/>
+            <rect x="264" y="274" width="10" height="66" rx="3"/>
+            <rect x="284" y="274" width="26" height="66" rx="4"/>
+            <rect x="320" y="274" width="14" height="66" rx="3"/>
+            <rect x="344" y="274" width="20" height="66" rx="4"/>
+            <rect x="372" y="274" width="12" height="66" rx="3"/>
+          </g>
+        </svg>
+        <div class="brand-text">
+          <span class="brand-name">Mes Cartes</span>
+          <span class="brand-sub">com.famille.mescartes</span>
+        </div>
+      </div>
+
+      <div class="lang-switch" role="group" aria-label="Langue / Language">
+        <button type="button" class="lang-btn" data-lang="fr" aria-pressed="true">FR</button>
+        <button type="button" class="lang-btn" data-lang="en" aria-pressed="false">EN</button>
+      </div>
+    </header>
+
+    <main class="document">
+      <article id="policy-fr" lang="fr">
+        <div class="doc-header">
+          <p class="eyebrow">Document légal</p>
+          <h1>Politique de confidentialité</h1>
+          <dl class="meta-grid">
+            <div class="meta-item">
+              <dt class="meta-label">Application</dt>
+              <dd class="meta-value">Mes Cartes (Android)</dd>
+            </div>
+            <div class="meta-item">
+              <dt class="meta-label">Identifiant du package</dt>
+              <dd class="meta-value"><code>com.famille.mescartes</code></dd>
+            </div>
+            <div class="meta-item">
+              <dt class="meta-label">Éditeur / Développeur</dt>
+              <dd class="meta-value">Louis Martignon</dd>
+            </div>
+            <div class="meta-item">
+              <dt class="meta-label">Dernière mise à jour</dt>
+              <dd class="meta-value">23 décembre 2026</dd>
+            </div>
+            <div class="meta-item">
+              <dt class="meta-label">Contact</dt>
+              <dd class="meta-value"><a href="mailto:dev@lmart.eu.org">dev@lmart.eu.org</a></dd>
+            </div>
+          </dl>
+        </div>
+
+        <div class="summary-box">
+          <p class="summary-title">En bref</p>
+          <p><strong>Mes Cartes</strong> est une application hors-ligne conçue pour fonctionner sans compte, sans publicité, sans traceur et sans serveur de collecte. Vos cartes de fidélité, codes-barres, dossiers, notes et préférences restent stockés exclusivement sur votre appareil.</p>
+        </div>
+
+        <ul class="toc" aria-label="Sommaire">
+          <li><a href="#fr-1">1. Éditeur</a></li>
+          <li><a href="#fr-2">2. Données locales</a></li>
+          <li><a href="#fr-3">3. Autorisations</a></li>
+          <li><a href="#fr-4">4. Services tiers</a></li>
+          <li><a href="#fr-5">5. Sécurité</a></li>
+          <li><a href="#fr-6">6. Conservation</a></li>
+          <li><a href="#fr-7">7. Droits RGPD</a></li>
+          <li><a href="#fr-8">8. Contact</a></li>
+        </ul>
+
+        <section id="fr-1">
+          <h2>1. Éditeur et champ d'application</h2>
+          <p>La présente politique de confidentialité décrit la manière dont l'application mobile Android <strong>Mes Cartes</strong> (identifiant <code>com.famille.mescartes</code>), développée et maintenue par <strong>Louis Martignon</strong>, traite vos informations. Elle s'applique à toutes les versions distribuées sur Google Play ainsi que via le dépôt officiel du projet.</p>
+        </section>
+
+        <section id="fr-2">
+          <h2>2. Données traitées et stockage local</h2>
+          <p>Aucun compte utilisateur n'est requis pour utiliser Mes Cartes. L'éditeur ne collecte, n'enregistre, ne vend et ne partage aucune donnée personnelle, aucun numéro de carte de fidélité, aucune image de code-barres, aucun historique d'utilisation ni aucune position géographique sur un serveur distant.</p>
+          <ul>
+            <li><strong>Base de données locale :</strong> vos cartes, numéros, types de codes-barres, couleurs, notes, dossiers, soldes de cartes cadeaux et préférences sont enregistrés uniquement sur votre appareil (IndexedDB et stockage interne Android).</li>
+            <li><strong>Sauvegarde automatique Android :</strong> l'application autorise le mécanisme natif de sauvegarde du système (<code>allowBackup</code>). Si vous activez la sauvegarde Android sur votre téléphone, une copie gérée et chiffrée par le système d'exploitation peut être synchronisée avec votre propre compte Google, hors de tout accès par l'éditeur.</li>
+            <li><strong>Export et import manuels :</strong> depuis les paramètres, vous pouvez exporter vos cartes au format JSON pour en conserver une copie ou les transférer vers un autre appareil. Le partage du fichier s'effectue uniquement vers la destination que vous choisissez.</li>
+          </ul>
+        </section>
+
+        <section id="fr-3">
+          <h2>3. Autorisations Android et finalités</h2>
+          <p>Chaque autorisation demandée par l'application répond à une fonctionnalité précise et reste strictement cantonnée à l'appareil.</p>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Autorisation</th>
+                  <th>Usage</th>
+                  <th>Statut</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td><code>CAMERA</code></td>
+                  <td>Utilisée uniquement lorsque vous choisissez de scanner un code-barres ou un QR code. Le flux vidéo n'est jamais enregistré ni envoyé vers un serveur.</td>
+                  <td><span class="badge">Facultative</span></td>
+                </tr>
+                <tr>
+                  <td><code>ACCESS_FINE_LOCATION</code><br /><code>ACCESS_COARSE_LOCATION</code></td>
+                  <td>Utilisées uniquement sur votre action pour détecter les magasins à proximité et remonter en priorité les cartes correspondantes. Aucun historique de localisation n'est conservé ni envoyé à l'éditeur.</td>
+                  <td><span class="badge">Facultative</span></td>
+                </tr>
+                <tr>
+                  <td><code>USE_BIOMETRIC</code><br /><code>USE_FINGERPRINT</code></td>
+                  <td>Utilisées pour verrouiller l'application ou vos dossiers privés via le système d'authentification Android. L'application n'a jamais accès à vos empreintes ni à vos données biométriques.</td>
+                  <td><span class="badge">Facultative</span></td>
+                </tr>
+                <tr>
+                  <td><code>POST_NOTIFICATIONS</code><br /><code>RECEIVE_BOOT_COMPLETED</code></td>
+                  <td>Utilisées uniquement pour afficher et reprogrammer des notifications locales sur l'appareil (notamment après redémarrage).</td>
+                  <td><span class="badge">Facultative</span></td>
+                </tr>
+                <tr>
+                  <td><code>WAKE_LOCK</code><br /><code>VIBRATE</code></td>
+                  <td>Utilisées pour maintenir l'écran allumé en mode caisse lors du scan d'un code-barres et fournir un retour haptique discret.</td>
+                  <td><span class="badge">Locale</span></td>
+                </tr>
+                <tr>
+                  <td><code>INTERNET</code></td>
+                  <td>Utilisée uniquement lors d'actions réseau ponctuelles (détection de magasins à proximité, recherche de logo d'enseigne personnalisée ou vérification de mise à jour).</td>
+                  <td><span class="badge">Ponctuelle</span></td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <section id="fr-4">
+          <h2>4. Services tiers et requêtes réseau optionnelles</h2>
+          <p>Mes Cartes ne contient aucun SDK publicitaire, aucun outil d'analyse comportementale et aucun traceur tiers. Seuls les services suivants peuvent intervenir dans des cas précis :</p>
+          <ul>
+            <li><strong>Google ML Kit Barcode Scanning :</strong> la reconnaissance des codes-barres et QR codes s'exécute localement sur l'appareil via la bibliothèque native Android intégrée.</li>
+            <li><strong>OpenStreetMap / Overpass API :</strong> uniquement lorsque vous activez la détection des magasins à proximité, des coordonnées GPS ponctuelles sont transmises à l'API publique Overpass afin de récupérer le nom des enseignes autour de vous. Aucun identifiant personnel ni numéro de carte n'accompagne cette requête.</li>
+            <li><strong>Recherche de logo d'enseigne :</strong> si vous ajoutez une enseigne personnalisée non présente dans le catalogue local, une requête peut être effectuée vers des services publics en ligne afin d'afficher son logo.</li>
+            <li><strong>GitHub :</strong> l'application peut consulter les métadonnées publiques de version hébergées sur GitHub pour vérifier la disponibilité d'une mise à jour.</li>
+          </ul>
+          <p>Lorsque vous utilisez le bouton « Google Wallet » en mode caisse, l'application se contente d'ouvrir l'application Google Wallet installée sur votre téléphone sans transmettre vos cartes de fidélité.</p>
+        </section>
+
+        <section id="fr-5">
+          <h2>5. Sécurité</h2>
+          <p>Puisque les données restent stockées localement sur votre appareil et qu'aucun serveur centralisé n'est exploité par l'éditeur, vos cartes ne transitent pas par une base de données tierce. Vous pouvez renforcer la protection de l'application grâce au verrouillage par code PIN ou biométrie proposé dans les paramètres.</p>
+        </section>
+
+        <section id="fr-6">
+          <h2>6. Conservation et suppression des données</h2>
+          <p>Les données sont conservées sur votre appareil tant que vous ne les supprimez pas. Vous pouvez à tout moment :</p>
+          <ul>
+            <li>supprimer une carte ou un dossier directement depuis l'interface de l'application ;</li>
+            <li>effacer toutes les données depuis les paramètres Android (<em>Applications &gt; Mes Cartes &gt; Stockage &gt; Effacer les données</em>) ;</li>
+            <li>désinstaller l'application, ce qui supprime définitivement son stockage local.</li>
+          </ul>
+        </section>
+
+        <section id="fr-7">
+          <h2>7. Vos droits (RGPD) et confidentialité des enfants</h2>
+          <p>Conformément au Règlement général sur la protection des données (RGPD), vous disposez d'un droit d'accès, de rectification, de portabilité et de suppression de vos données. L'application ne collectant aucune donnée sur des serveurs distants, vous exercez directement ces droits depuis votre appareil (consultation, modification, export JSON et suppression).</p>
+          <p><strong>Mes Cartes</strong> est une application grand public qui ne cible pas spécifiquement les enfants et ne collecte aucune donnée personnelle concernant des mineurs.</p>
+        </section>
+
+        <section id="fr-8">
+          <h2>8. Modifications, contact et code source</h2>
+          <p>Cette politique peut être mise à jour si de nouvelles fonctionnalités ou autorisations sont ajoutées à l'application. La date de dernière mise à jour affichée en haut de cette page reflète toujours la version en vigueur.</p>
+          <div class="contact-card">
+            <div><strong>Développeur :</strong> Louis Martignon</div>
+            <div><strong>E-mail :</strong> <a href="mailto:dev@lmart.eu.org">dev@lmart.eu.org</a></div>
+            <div><strong>Code source public :</strong> <a href="https://github.com/louismrtg/appcartes-" target="_blank" rel="noopener noreferrer">github.com/louismrtg/appcartes-</a></div>
+          </div>
+        </section>
+      </article>
+
+      <article id="policy-en" lang="en" hidden>
+        <div class="doc-header">
+          <p class="eyebrow">Legal notice</p>
+          <h1>Privacy Policy</h1>
+          <dl class="meta-grid">
+            <div class="meta-item">
+              <dt class="meta-label">Application</dt>
+              <dd class="meta-value">Mes Cartes (Android)</dd>
+            </div>
+            <div class="meta-item">
+              <dt class="meta-label">Package ID</dt>
+              <dd class="meta-value"><code>com.famille.mescartes</code></dd>
+            </div>
+            <div class="meta-item">
+              <dt class="meta-label">Publisher / Developer</dt>
+              <dd class="meta-value">Louis Martignon</dd>
+            </div>
+            <div class="meta-item">
+              <dt class="meta-label">Last updated</dt>
+              <dd class="meta-value">December 23, 2026</dd>
+            </div>
+            <div class="meta-item">
+              <dt class="meta-label">Contact</dt>
+              <dd class="meta-value"><a href="mailto:dev@lmart.eu.org">dev@lmart.eu.org</a></dd>
+            </div>
+          </dl>
+        </div>
+
+        <div class="summary-box">
+          <p class="summary-title">Summary</p>
+          <p><strong>Mes Cartes</strong> is an offline-first application with no user accounts, no advertisements, no trackers, and no data collection server. Your loyalty cards, barcodes, folders, notes, and preferences stay exclusively on your device.</p>
+        </div>
+
+        <ul class="toc" aria-label="Contents">
+          <li><a href="#en-1">1. Publisher</a></li>
+          <li><a href="#en-2">2. Local data</a></li>
+          <li><a href="#en-3">3. Permissions</a></li>
+          <li><a href="#en-4">4. Third-party services</a></li>
+          <li><a href="#en-5">5. Security</a></li>
+          <li><a href="#en-6">6. Retention</a></li>
+          <li><a href="#en-7">7. GDPR &amp; children</a></li>
+          <li><a href="#en-8">8. Contact</a></li>
+        </ul>
+
+        <section id="en-1">
+          <h2>1. Publisher and scope</h2>
+          <p>This privacy policy explains how the Android application <strong>Mes Cartes</strong> (package ID <code>com.famille.mescartes</code>), developed and maintained by <strong>Louis Martignon</strong>, handles information. It applies to all versions distributed via Google Play and the official project repository.</p>
+        </section>
+
+        <section id="en-2">
+          <h2>2. Data processed and local storage</h2>
+          <p>No user account is required to use Mes Cartes. The developer does not collect, store, sell, or share any personal data, loyalty card numbers, barcode images, usage history, or location history on any remote server.</p>
+          <ul>
+            <li><strong>Local database:</strong> your cards, numbers, barcode formats, colors, notes, folders, gift card balances, and preferences are stored solely on your device (IndexedDB and internal Android storage).</li>
+            <li><strong>Android Auto Backup:</strong> the app enables Android's native backup mechanism (<code>allowBackup</code>). If you enable device backup in Android settings, a system-managed, encrypted backup may be synchronized to your own Google account, with zero access by the developer.</li>
+            <li><strong>Manual export and import:</strong> you can export your cards as a JSON file from the settings screen to keep a backup or transfer them to another device. Sharing only occurs to the destination you explicitly choose.</li>
+          </ul>
+        </section>
+
+        <section id="en-3">
+          <h2>3. Android permissions and purposes</h2>
+          <p>Every permission requested by the app serves a specific feature and stays strictly scoped to your device.</p>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Permission</th>
+                  <th>Purpose</th>
+                  <th>Status</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td><code>CAMERA</code></td>
+                  <td>Used only when you choose to scan a barcode or QR code. Video frames are never recorded or uploaded to any server.</td>
+                  <td><span class="badge">Optional</span></td>
+                </tr>
+                <tr>
+                  <td><code>ACCESS_FINE_LOCATION</code><br /><code>ACCESS_COARSE_LOCATION</code></td>
+                  <td>Used only upon your action to detect nearby stores and prioritize matching cards. No location history is stored or sent to the developer.</td>
+                  <td><span class="badge">Optional</span></td>
+                </tr>
+                <tr>
+                  <td><code>USE_BIOMETRIC</code><br /><code>USE_FINGERPRINT</code></td>
+                  <td>Used to lock the app or private folders via the Android authentication prompt. The app never accesses your fingerprints or raw biometric data.</td>
+                  <td><span class="badge">Optional</span></td>
+                </tr>
+                <tr>
+                  <td><code>POST_NOTIFICATIONS</code><br /><code>RECEIVE_BOOT_COMPLETED</code></td>
+                  <td>Used strictly to display and reschedule local notifications on the device (including after reboot).</td>
+                  <td><span class="badge">Optional</span></td>
+                </tr>
+                <tr>
+                  <td><code>WAKE_LOCK</code><br /><code>VIBRATE</code></td>
+                  <td>Used to keep the screen awake at checkout while scanning a barcode and to provide subtle haptic feedback.</td>
+                  <td><span class="badge">On-device</span></td>
+                </tr>
+                <tr>
+                  <td><code>INTERNET</code></td>
+                  <td>Used only for occasional user-initiated or optional network checks (nearby store lookup, custom brand logo lookup, or update check).</td>
+                  <td><span class="badge">Occasional</span></td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <section id="en-4">
+          <h2>4. Third-party services and optional network requests</h2>
+          <p>Mes Cartes includes no advertising SDKs, no analytics tools, and no third-party trackers. Only the following services may be involved in specific scenarios:</p>
+          <ul>
+            <li><strong>Google ML Kit Barcode Scanning:</strong> barcode and QR code recognition runs locally on the device through the integrated native Android library.</li>
+            <li><strong>OpenStreetMap / Overpass API:</strong> only when you enable nearby store detection, approximate GPS coordinates are sent to the public Overpass API to look up nearby store names. No personal identifier or card number is included.</li>
+            <li><strong>Custom brand logo lookup:</strong> if you add a brand that is not bundled locally, a request may be made to public online services to retrieve its logo.</li>
+            <li><strong>GitHub:</strong> the app may read public release metadata hosted on GitHub to check whether an update is available.</li>
+          </ul>
+          <p>When you tap the "Google Wallet" button at checkout, the app simply launches the Google Wallet app installed on your phone without sharing your loyalty cards.</p>
+        </section>
+
+        <section id="en-5">
+          <h2>5. Security</h2>
+          <p>Because your data stays stored locally on your device and the developer operates no centralized backend database, your loyalty cards are not exposed to third-party servers. You can further protect access using the optional PIN code or biometric lock in settings.</p>
+        </section>
+
+        <section id="en-6">
+          <h2>6. Data retention and deletion</h2>
+          <p>Data remains on your device until you remove it. At any time, you can:</p>
+          <ul>
+            <li>delete individual cards or folders directly inside the app;</li>
+            <li>clear all app data from Android settings (<em>Apps &gt; Mes Cartes &gt; Storage &gt; Clear data</em>);</li>
+            <li>uninstall the app, which permanently deletes its local storage.</li>
+          </ul>
+        </section>
+
+        <section id="en-7">
+          <h2>7. Your rights (GDPR) and children's privacy</h2>
+          <p>Under the General Data Protection Regulation (GDPR), you have the right to access, rectify, export, and delete your data. Because no data is collected on remote servers, you exercise all of these rights directly on your device (view, edit, JSON export, and deletion).</p>
+          <p><strong>Mes Cartes</strong> is a general-audience application that does not specifically target children and does not collect personal information from minors.</p>
+        </section>
+
+        <section id="en-8">
+          <h2>8. Changes, contact, and source code</h2>
+          <p>This policy may be updated if new features or permissions are introduced. The last-updated date shown at the top of this page always reflects the current version.</p>
+          <div class="contact-card">
+            <div><strong>Developer:</strong> Louis Martignon</div>
+            <div><strong>Email:</strong> <a href="mailto:dev@lmart.eu.org">dev@lmart.eu.org</a></div>
+            <div><strong>Public source code:</strong> <a href="https://github.com/louismrtg/appcartes-" target="_blank" rel="noopener noreferrer">github.com/louismrtg/appcartes-</a></div>
+          </div>
+        </section>
+      </article>
+    </main>
+
+    <footer class="footer">
+      <span id="footer-text">Mes Cartes · Louis Martignon · Aucun cookie, aucun traceur.</span>
+    </footer>
+  </div>
+
+  <script>
+    (function () {
+      var frArticle = document.getElementById("policy-fr");
+      var enArticle = document.getElementById("policy-en");
+      var footerText = document.getElementById("footer-text");
+      var buttons = document.querySelectorAll(".lang-btn");
+
+      function setLanguage(lang) {
+        var isEn = lang === "en";
+        frArticle.hidden = isEn;
+        enArticle.hidden = !isEn;
+        document.documentElement.lang = isEn ? "en" : "fr";
+        document.title = isEn
+          ? "Privacy Policy — Mes Cartes"
+          : "Politique de confidentialité — Mes Cartes";
+        footerText.textContent = isEn
+          ? "Mes Cartes · Louis Martignon · No cookies, no trackers."
+          : "Mes Cartes · Louis Martignon · Aucun cookie, aucun traceur.";
+        buttons.forEach(function (btn) {
+          btn.setAttribute("aria-pressed", btn.dataset.lang === lang ? "true" : "false");
+        });
+      }
+
+      buttons.forEach(function (btn) {
+        btn.addEventListener("click", function () {
+          var lang = btn.dataset.lang;
+          setLanguage(lang);
+          try {
+            window.history.replaceState(null, "", "#" + lang);
+          } catch (err) {
+          }
+        });
+      });
+
+      var hash = (window.location.hash || "").replace("#", "");
+      if (hash === "en" || hash.indexOf("en-") === 0) {
+        setLanguage("en");
+      } else if (hash === "fr" || hash.indexOf("fr-") === 0) {
+        setLanguage("fr");
+      } else if (navigator.language && navigator.language.toLowerCase().indexOf("en") === 0) {
+        setLanguage("en");
+      }
+    })();
+  </script>
+</body>
+</html>
