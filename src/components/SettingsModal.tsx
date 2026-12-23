@@ -36,7 +36,6 @@ import {
   AppSettings,
   CardLayoutMode,
   CheckoutOrientation,
-  GITHUB_REPO,
   HapticIntensity,
   LockScope,
   LoyaltyCard,
@@ -47,7 +46,7 @@ import { BiometricService } from '../services/BiometricService';
 import { HapticService } from '../services/HapticService';
 import { StorageService } from '../services/StorageService';
 import { LocationService } from '../services/LocationService';
-import { AvailableUpdate, UpdateService } from '../services/UpdateService';
+import { AvailableUpdate, PLAY_STORE_URL, UpdateService } from '../services/UpdateService';
 import { SecurityLockModal } from './SecurityLockModal';
 import { BrandLogo } from './BrandLogo';
 import { ToggleSwitch } from './ToggleSwitch';
@@ -110,7 +109,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
         }
         setUpdateStatus({
           message: `Nouvelle mise à jour v${result.update.version} disponible.`,
-          downloadUrl: result.update.apkUrl,
+          downloadUrl: PLAY_STORE_URL,
         });
         return;
       }
@@ -127,8 +126,8 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
         return;
       }
       setUpdateStatus({
-        message: 'Vérification directe indisponible. Ouvrez GitHub Releases ci-dessous.',
-        downloadUrl: `https://github.com/${GITHUB_REPO}/releases`,
+        message: 'Vérification directe indisponible. Ouvrez Google Play pour vérifier les mises à jour.',
+        downloadUrl: PLAY_STORE_URL,
       });
     } finally {
       setCheckingUpdate(false);
@@ -1083,7 +1082,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                             className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold ${accent.primaryBtn}`}
                           >
                             <ExternalLink className="w-3.5 h-3.5" strokeWidth={2} />
-                            Ouvrir GitHub Releases
+                            Ouvrir sur Google Play
                           </a>
                         )}
                       </div>

@@ -36,14 +36,8 @@ export const UpdatePromptModal: React.FC<UpdatePromptModalProps> = ({
           setStatusMessage('Confirmation système prête...');
         }
       });
-      if (mode === 'permission-required') {
-        setStatusMessage(
-          'Autorisez « Installer des applications inconnues » pour Mes Cartes puis appuyez de nouveau sur Mettre à jour.'
-        );
-      } else if (mode === 'native-installer') {
-        setStatusMessage('Validez la fenêtre système « Mettre à jour ».');
-      } else if (mode === 'browser') {
-        setStatusMessage('Téléchargement ouvert dans le navigateur.');
+      if (mode === 'store') {
+        setStatusMessage('Ouverture de Google Play...');
       }
     } catch {
       setStatusMessage('Échec de la mise à jour. Réessayez plus tard.');
@@ -99,7 +93,7 @@ export const UpdatePromptModal: React.FC<UpdatePromptModalProps> = ({
           <p className="text-sm text-zinc-600 dark:text-zinc-300 hc-muted leading-relaxed">
             {isOta
               ? 'Mise à jour directe dans l’application, sans passer par Android. Vos cartes restent enregistrées.'
-              : 'Une nouvelle version est prête. Vos cartes et catégories seront conservées.'}
+              : 'Une nouvelle version est disponible sur Google Play. Vos cartes et catégories seront conservées.'}
           </p>
 
           {downloading && (
@@ -148,8 +142,12 @@ export const UpdatePromptModal: React.FC<UpdatePromptModalProps> = ({
                 </>
               ) : (
                 <>
-                  <Download className="w-4 h-4" strokeWidth={2} />
-                  <span>Mettre à jour</span>
+                  {isOta ? (
+                    <Download className="w-4 h-4" strokeWidth={2} />
+                  ) : (
+                    <ExternalLink className="w-4 h-4" strokeWidth={2} />
+                  )}
+                  <span>{isOta ? 'Mettre à jour' : 'Ouvrir Google Play'}</span>
                 </>
               )}
             </button>
@@ -162,7 +160,7 @@ export const UpdatePromptModal: React.FC<UpdatePromptModalProps> = ({
             className="inline-flex items-center justify-center w-full gap-1 text-[11px] font-medium text-zinc-400 hover:text-zinc-600 dark:hover:text-zinc-200"
           >
             <ExternalLink className="w-3 h-3" strokeWidth={1.75} />
-            Voir sur GitHub
+            Voir sur Google Play
           </a>
         </div>
       </motion.div>

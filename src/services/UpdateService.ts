@@ -2,13 +2,14 @@ import { Capacitor, registerPlugin } from '@capacitor/core';
 import type { PluginListenerHandle } from '@capacitor/core';
 import { APP_VERSION, GITHUB_REPO, NATIVE_SHELL_VERSION } from '../types';
 
+export const PLAY_STORE_URL = 'https://play.google.com/store/apps/details?id=com.famille.mescartes';
+
 export interface AvailableUpdate {
   version: string;
   tagName: string;
   notes: string;
-  updateType: 'ota' | 'apk';
+  updateType: 'ota' | 'store';
   otaBundleUrl?: string;
-  apkUrl?: string;
   releaseUrl: string;
 }
 
@@ -196,7 +197,7 @@ class UpdateServiceImpl {
       (await fetchFromGitHubApi(fallbackReleaseUrl));
 
     if (!remote) {
-      return { status: 'unavailable', releaseUrl: fallbackReleaseUrl };
+      return { status: 'unavailable', releaseUrl: PLAY_STORE_URL };
     }
 
     const canUseOta =
@@ -204,20 +205,16 @@ class UpdateServiceImpl {
       Boolean(remote.otaBundleUrl) &&
       remote.nativeVersion <= NATIVE_SHELL_VERSION;
 
-    if (
-      compareVersions(remote.version, APP_VERSION) > 0 &&
-      (canUseOta || Boolean(remote.apkUrl))
-    ) {
+    if (compareVersions(remote.version, APP_VERSION) > 0) {
       return {
         status: 'available',
         update: {
           version: remote.version,
           tagName: remote.tagName,
           notes: remote.notes,
-          updateType: canUseOta ? 'ota' : 'apk',
+          updateType: canUseOta ? 'ota' : 'store',
           otaBundleUrl: remote.otaBundleUrl,
-          apkUrl: remote.apkUrl,
-          releaseUrl: remote.releaseUrl,
+          releaseUrl: PLAY_STORE_URL,
         },
       };
     }
@@ -243,26 +240,20 @@ class UpdateServiceImpl {
   async installUpdate(
     update: AvailableUpdate,
     onProgress?: (percent: number) => void
-  ): Promise<'ota-applied' | 'native-installer' | 'permission-required' | 'browser'> {
-    if (Capacitor.isNativePlatform()) {
+  ): Promise<'ota-applied' | 'store'> {
+    if (Capacitor.isNativePlatform() && update.updateType === 'ota' && update.otaBundleUrl) {
       let handle: PluginListenerHandle | null = null;
       try {
         handle = await ApkUpdater.addListener('downloadProgress', ({ percent }) => {
           onProgress?.(percent);
         });
 
-        if (update.updateType === 'ota' && update.otaBundleUrl) {
-          await ApkUpdater.downloadAndApplyOta({
-            url: update.otaBundleUrl,
-            version: update.version,
-          });
-          return 'ota-applied';
-        }
-      } catch (err) {
-        const msg = err instanceof Error ? err.message : String(err);
-        if (msg.includes('PERMISSION_REQUIRED')) {
-          return 'permission-required';
-        }
+        await ApkUpdater.downloadAndApplyOta({
+          url: update.otaBundleUrl,
+          version: update.version,
+        });
+        return 'ota-applied';
+      } catch {
       } finally {
         if (handle) {
           handle.remove().catch(() => {});
@@ -270,9 +261,8 @@ class UpdateServiceImpl {
       }
     }
 
-    const fallbackUrl = update.releaseUrl;
-    window.open(fallbackUrl, '_blank', 'noopener,noreferrer');
-    return 'browser';
+    window.open(PLAY_STORE_URL, '_blank', 'noopener,noreferrer');
+    return 'store';
   }
 }
 
