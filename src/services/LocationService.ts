@@ -21,6 +21,11 @@ interface OsmElement {
 const EARTH_RADIUS_M = 6_371_000;
 const OSM_CACHE_TTL_MS = 90_000;
 const OSM_CACHE_MOVE_THRESHOLD_M = 60;
+const OSM_SEARCH_RADIUS_M = 350;
+const OVERPASS_ENDPOINTS = [
+  'https://overpass-api.de/api/interpreter',
+  'https://overpass.kumi.systems/api/interpreter',
+];
 
 const GENERIC_WORDS = new Set([
   'carte',
@@ -97,7 +102,6 @@ function buildCardMatchCandidates(card: LoyaltyCard): Array<{ text: string; weig
   pushCandidate(card.brandName, 75);
   pushCandidate(card.customName, 72);
 
-  // Cas E.Leclerc -> aussi "leclerc", Mr.Bricolage -> "mr bricolage", etc.
   const brandNorm = normalizeText(card.brandName);
   if (brandNorm.startsWith('e ')) {
     pushCandidate(brandNorm.slice(2), 68);
@@ -212,10 +216,6 @@ class LocationServiceImpl {
     }
   }
 
-  /**
-   * Récupération silencieuse à l'ouverture de l'app : ne demande jamais de permission
-   * si elle n'a pas déjà été accordée, et répond au plus tard en 3 secondes.
-   */
   async getCurrentPositionQuiet(): Promise<CardLocation | null> {
     try {
       if (Capacitor.isNativePlatform()) {
@@ -244,9 +244,6 @@ class LocationServiceImpl {
     }
   }
 
-  /**
-   * Capture explicite suite à l'appui sur « Mémoriser ce magasin ici ».
-   */
   async captureCurrentLocation(): Promise<
     { ok: true; coords: CardLocation } | { ok: false; message: string }
   > {
@@ -309,9 +306,6 @@ class LocationServiceImpl {
     }
   }
 
-  /**
-   * Branche 1 : recherche 100 % locale dans card.locations (rayon 250 m), triée du plus proche au plus loin.
-   */
   findNearestLocalCards(
     cards: LoyaltyCard[],
     currentPos: CardLocation,
@@ -360,42 +354,41 @@ class LocationServiceImpl {
     const lat = pos.lat.toFixed(5);
     const lng = pos.lng.toFixed(5);
     const overpassQuery =
-      `[out:json][timeout:3];(` +
-      `nwr["shop"](around:250,${lat},${lng});` +
-      `nwr["amenity"~"^(pharmacy|fuel|cinema|cafe|fast_food|restaurant)$"](around:250,${lat},${lng});` +
-      `nwr["leisure"~"^(fitness_centre|sports_centre)$"](around:250,${lat},${lng});` +
-      `);out tags center 25;`;
+      `[out:json][timeout:4];(` +
+      `nwr["shop"](around:${OSM_SEARCH_RADIUS_M},${lat},${lng});` +
+      `nwr["amenity"~"^(pharmacy|fuel|cinema|cafe|fast_food|restaurant)$"](around:${OSM_SEARCH_RADIUS_M},${lat},${lng});` +
+      `nwr["leisure"~"^(fitness_centre|sports_centre)$"](around:${OSM_SEARCH_RADIUS_M},${lat},${lng});` +
+      `);out tags center 40;`;
 
-    const controller = new AbortController();
-    const timer = window.setTimeout(() => controller.abort(), 3000);
-
-    try {
-      const response = await fetch(
-        `https://overpass-api.de/api/interpreter?data=${encodeURIComponent(overpassQuery)}`,
-        {
-          signal: controller.signal,
-          cache: 'no-store',
-        }
-      );
-      if (!response.ok) return [];
-      const data = (await response.json()) as { elements?: OsmElement[] };
-      const elements = Array.isArray(data.elements) ? data.elements : [];
-      this.lastOsmQuery = { pos, fetchedAt: now, elements };
-      return elements;
-    } catch {
-      return [];
-    } finally {
-      window.clearTimeout(timer);
+    for (const endpoint of OVERPASS_ENDPOINTS) {
+      const controller = new AbortController();
+      const timer = window.setTimeout(() => controller.abort(), 4000);
+      try {
+        const response = await fetch(
+          `${endpoint}?data=${encodeURIComponent(overpassQuery)}`,
+          {
+            signal: controller.signal,
+            cache: 'no-store',
+          }
+        );
+        if (!response.ok) continue;
+        const data = (await response.json()) as { elements?: OsmElement[] };
+        const elements = Array.isArray(data.elements) ? data.elements : [];
+        this.lastOsmQuery = { pos, fetchedAt: now, elements };
+        return elements;
+      } catch {
+      } finally {
+        window.clearTimeout(timer);
+      }
     }
+
+    return [];
   }
 
-  /**
-   * Branche 2 : détection OpenStreetMap Overpass multi-magasins si connecté et rien en local.
-   */
   async findNearestOsmCards(
     cards: LoyaltyCard[],
     currentPos: CardLocation,
-    maxDistanceMeters = 250,
+    maxDistanceMeters = OSM_SEARCH_RADIUS_M,
     maxResults = 3
   ): Promise<NearbyStoreMatch[]> {
     if (typeof navigator !== 'undefined' && navigator.onLine === false) {
@@ -462,9 +455,6 @@ class LocationServiceImpl {
     return cardMatches.slice(0, maxResults).map((entry) => entry.match);
   }
 
-  /**
-   * Orchestrateur complet 3 branches (jusqu'à 3 magasins simultanés, hors-ligne local d'abord).
-   */
   async detectNearbyStores(
     cards: LoyaltyCard[],
     maxResults = 3
@@ -473,19 +463,28 @@ class LocationServiceImpl {
     const pos = await this.getCurrentPositionQuiet();
     if (!pos) return [];
 
-    // Branche 1 : 100 % local (aucun réseau)
     const localMatches = this.findNearestLocalCards(cards, pos, 250, maxResults);
-    if (localMatches.length > 0) {
+    if (
+      localMatches.length >= maxResults ||
+      (typeof navigator !== 'undefined' && navigator.onLine === false)
+    ) {
       return localMatches;
     }
 
-    // Hors-ligne : retour silencieux immédiat
-    if (typeof navigator !== 'undefined' && navigator.onLine === false) {
-      return [];
+    const osmMatches = await this.findNearestOsmCards(cards, pos, OSM_SEARCH_RADIUS_M, maxResults);
+    if (osmMatches.length === 0) {
+      return localMatches;
     }
 
-    // Branche 2 : OpenStreetMap Overpass (timeout 3s)
-    return this.findNearestOsmCards(cards, pos, 250, maxResults);
+    const seenIds = new Set(localMatches.map((m) => m.card.id));
+    const merged = [...localMatches];
+    for (const osmMatch of osmMatches) {
+      if (merged.length >= maxResults) break;
+      if (seenIds.has(osmMatch.card.id)) continue;
+      seenIds.add(osmMatch.card.id);
+      merged.push(osmMatch);
+    }
+    return merged;
   }
 
   addLocationToCard(

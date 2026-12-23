@@ -98,7 +98,6 @@ class BarcodeServiceImpl {
         await BarcodeScanner.installGoogleBarcodeScannerModule();
       }
     } catch {
-      // Poursuit avec la tentative de scan
     }
 
     const { barcodes } = await BarcodeScanner.scan({
@@ -110,10 +109,11 @@ class BarcodeServiceImpl {
     }
 
     const first = barcodes[0];
-    const value = (first.rawValue || first.displayValue || '').trim();
+    const mappedFormat = MLKIT_TO_APP_FORMAT[first.format];
+    const value = this.sanitizeScannedValue(first.rawValue || first.displayValue || '', mappedFormat);
     if (!value) return null;
 
-    const format = MLKIT_TO_APP_FORMAT[first.format] ?? this.detectFormat(value);
+    const format = mappedFormat ?? this.detectFormat(value);
     return {
       value,
       format,
@@ -121,14 +121,16 @@ class BarcodeServiceImpl {
     };
   }
 
-  /**
-   * Décode un code-barres depuis une photo ou capture d'écran de la galerie :
-   * 1. MLKit readBarcodesFromImage sur Android natif
-   * 2. BarcodeDetector natif Chromium / WebView
-   * 3. Html5Qrcode.scanFileV2 (ZXing JS)
-   */
+  sanitizeScannedValue(raw: string, format?: BarcodeFormat): string {
+    const trimmed = raw.trim();
+    if (!trimmed) return '';
+    if (format === 'QR_CODE' || format === 'DATA_MATRIX') {
+      return trimmed.replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, '').trim();
+    }
+    return trimmed.replace(/[\u0000-\u001F\u007F]/g, '').trim();
+  }
+
   async scanFromImageFile(file: File): Promise<ScanBarcodeResult> {
-    // 1. Android natif via MLKit readBarcodesFromImage
     if (Capacitor.isNativePlatform()) {
       const tempName = `scan-import-${Date.now()}.jpg`;
       try {
@@ -146,11 +148,12 @@ class BarcodeServiceImpl {
 
         if (mlResult.barcodes && mlResult.barcodes.length > 0) {
           const first = mlResult.barcodes[0];
-          const value = (first.rawValue || first.displayValue || '').trim();
+          const mappedFormat = MLKIT_TO_APP_FORMAT[first.format];
+          const value = this.sanitizeScannedValue(first.rawValue || first.displayValue || '', mappedFormat);
           if (value) {
             return {
               value,
-              format: MLKIT_TO_APP_FORMAT[first.format] ?? this.detectFormat(value),
+              format: mappedFormat ?? this.detectFormat(value),
               source: 'image-file',
             };
           }
@@ -160,7 +163,6 @@ class BarcodeServiceImpl {
       }
     }
 
-    // 2. Native browser / Android WebView BarcodeDetector
     try {
       const DetectorCtor = (
         window as unknown as {
@@ -187,22 +189,20 @@ class BarcodeServiceImpl {
         const found = await detector.detect(bitmap);
         bitmap.close();
         if (found.length > 0 && found[0].rawValue) {
-          const val = found[0].rawValue.trim();
-          const fmt =
-            (found[0].format && TEXT_FORMAT_MAP[found[0].format]) ||
-            this.detectFormat(val);
-          return {
-            value: val,
-            format: fmt,
-            source: 'image-file',
-          };
+          const mappedFormat = found[0].format ? TEXT_FORMAT_MAP[found[0].format] : undefined;
+          const val = this.sanitizeScannedValue(found[0].rawValue, mappedFormat);
+          if (val) {
+            return {
+              value: val,
+              format: mappedFormat || this.detectFormat(val),
+              source: 'image-file',
+            };
+          }
         }
       }
     } catch {
-      // Fallback vers Html5Qrcode
     }
 
-    // 3. Html5Qrcode scanFileV2
     const tempElId = `html5qr-file-reader-${Date.now()}`;
     const container = document.createElement('div');
     container.id = tempElId;
@@ -213,18 +213,17 @@ class BarcodeServiceImpl {
       const scanner = new Html5Qrcode(tempElId, false);
       const res = await scanner.scanFileV2(file, false);
       scanner.clear();
-      const val = (res.decodedText || '').trim();
+      const formatName = res.result?.format?.formatName;
+      const mappedFormat = formatName ? TEXT_FORMAT_MAP[formatName] : undefined;
+      const val = this.sanitizeScannedValue(res.decodedText || '', mappedFormat);
       if (val) {
-        const formatName = res.result?.format?.formatName;
-        const fmt = (formatName && TEXT_FORMAT_MAP[formatName]) || this.detectFormat(val);
         return {
           value: val,
-          format: fmt,
+          format: mappedFormat || this.detectFormat(val),
           source: 'image-file',
         };
       }
     } catch {
-      // Aucun code détecté
     } finally {
       container.remove();
     }
@@ -235,17 +234,20 @@ class BarcodeServiceImpl {
   }
 
   detectFormat(rawValue: string): BarcodeFormat {
-    const clean = rawValue.trim();
-    if (!clean) return 'CODE_128';
+    const rawTrimmed = rawValue.trim();
+    if (!rawTrimmed) return 'CODE_128';
 
     if (
-      clean.startsWith('http://') ||
-      clean.startsWith('https://') ||
-      clean.includes('\n') ||
-      clean.length > 36
+      rawTrimmed.startsWith('http://') ||
+      rawTrimmed.startsWith('https://') ||
+      rawTrimmed.includes('\n') ||
+      rawTrimmed.length > 36
     ) {
       return 'QR_CODE';
     }
+
+    const clean = this.sanitizeScannedValue(rawTrimmed);
+    if (!clean) return 'CODE_128';
 
     if (/^\d{13}$/.test(clean) && this.isValidEan13(clean)) {
       return 'EAN_13';
@@ -255,15 +257,40 @@ class BarcodeServiceImpl {
       return 'EAN_8';
     }
 
-    if (/^\d{12}$/.test(clean)) {
+    if (/^\d{12}$/.test(clean) && this.isValidUpcA(clean)) {
       return 'UPC_A';
     }
 
-    if (/^\d{14,}$/.test(clean) && clean.length % 2 === 0) {
-      return 'ITF';
-    }
-
     return 'CODE_128';
+  }
+
+  isValidUpcA(code: string): boolean {
+    if (!/^\d{12}$/.test(code)) return false;
+    let sum = 0;
+    for (let i = 0; i < 11; i++) {
+      const digit = Number(code[i]);
+      sum += i % 2 === 0 ? digit * 3 : digit;
+    }
+    const check = (10 - (sum % 10)) % 10;
+    return check === Number(code[11]);
+  }
+
+  canEncodeStrictFormat(value: string, format: BarcodeFormat): boolean {
+    const clean = value.trim();
+    switch (format) {
+      case 'EAN_13':
+        return this.isValidEan13(clean);
+      case 'EAN_8':
+        return this.isValidEan8(clean);
+      case 'UPC_A':
+        return this.isValidUpcA(clean);
+      case 'ITF':
+        return /^\d+$/.test(clean) && clean.length >= 2 && clean.length % 2 === 0;
+      case 'CODE_39':
+        return /^[0-9A-Z\-. $/+%]+$/.test(clean);
+      default:
+        return true;
+    }
   }
 
   isValidEan13(code: string): boolean {

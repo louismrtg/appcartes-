@@ -1,9 +1,9 @@
 {
-  "version": "2.7.3",
-  "tagName": "v2.7.3",
+  "version": "2.7.4",
+  "tagName": "v2.7.4",
   "nativeVersion": 7,
-  "notes": "Build Android App Bundle (.aab) compatible Google Play, ciblage Android 16 (API 36) et suppression de REQUEST_INSTALL_PACKAGES.",
-  "apkUrl": "https://github.com/louismrtg/appcartes-/releases/download/v2.7.3/app-release.apk",
-  "otaBundleUrl": "https://github.com/louismrtg/appcartes-/releases/download/v2.7.3/web-bundle.zip",
-  "releaseUrl": "https://github.com/louismrtg/appcartes-/releases/tag/v2.7.3"
+  "notes": "Fiabilisation du scan et du rendu des codes-barres, détection OpenStreetMap étendue à 350 m avec serveur de secours.",
+  "apkUrl": "https://github.com/louismrtg/appcartes-/releases/download/v2.7.4/app-release.apk",
+  "otaBundleUrl": "https://github.com/louismrtg/appcartes-/releases/download/v2.7.4/web-bundle.zip",
+  "releaseUrl": "https://github.com/louismrtg/appcartes-/releases/tag/v2.7.4"
 }

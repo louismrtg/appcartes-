@@ -28,6 +28,7 @@ export const CameraScannerModal: React.FC<CameraScannerModalProps> = ({
 }) => {
   const scannerElementId = useId().replace(/:/g, '');
   const html5QrRef = useRef<Html5Qrcode | null>(null);
+  const pendingReadRef = useRef<{ value: string; format: BarcodeFormat; count: number } | null>(null);
   const [statusMessage, setStatusMessage] = useState('Initialisation de la caméra...');
   const [errorText, setErrorText] = useState<string | null>(null);
   const [torchOn, setTorchOn] = useState(false);
@@ -60,7 +61,6 @@ export const CameraScannerModal: React.FC<CameraScannerModalProps> = ({
         }
       }
 
-      // Fallback html5-qrcode caméra arrière
       try {
         const scanner = new Html5Qrcode(scannerElementId, {
           verbose: false,
@@ -76,13 +76,25 @@ export const CameraScannerModal: React.FC<CameraScannerModalProps> = ({
           },
           (decodedText, decodedResult) => {
             if (cancelled) return;
-            const value = decodedText.trim();
-            if (!value) return;
-            cancelled = true;
             const formatName = decodedResult?.result?.format?.formatName;
-            const format =
-              (formatName && FORMAT_NAME_MAP[formatName]) ||
-              BarcodeService.detectFormat(value);
+            const detectedRawFormat = formatName ? FORMAT_NAME_MAP[formatName] : undefined;
+            const value = BarcodeService.sanitizeScannedValue(decodedText, detectedRawFormat);
+            if (!value) return;
+            const format = detectedRawFormat || BarcodeService.detectFormat(value);
+
+            const prev = pendingReadRef.current;
+            if (prev && prev.value === value && prev.format === format) {
+              prev.count += 1;
+            } else {
+              pendingReadRef.current = { value, format, count: 1 };
+            }
+
+            if ((pendingReadRef.current?.count ?? 0) < 2) {
+              return;
+            }
+
+            cancelled = true;
+            pendingReadRef.current = null;
 
             scanner
               .stop()
@@ -92,7 +104,6 @@ export const CameraScannerModal: React.FC<CameraScannerModalProps> = ({
               });
           },
           () => {
-            // Erreur frame ignorée
           }
         );
 
@@ -104,7 +115,6 @@ export const CameraScannerModal: React.FC<CameraScannerModalProps> = ({
               setCanTorch(true);
             }
           } catch {
-            // Non supporté
           }
         }
       } catch {
@@ -139,7 +149,6 @@ export const CameraScannerModal: React.FC<CameraScannerModalProps> = ({
       await instance.getRunningTrackCameraCapabilities().torchFeature().apply(next);
       setTorchOn(next);
     } catch {
-      // Non supporté
     }
   };
 

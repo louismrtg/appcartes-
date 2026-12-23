@@ -76,19 +76,33 @@ export const BarcodeRenderer: React.FC<BarcodeRendererProps> = ({
     const targetJsFormat = JSBARCODE_FORMAT_MAP[format] || 'CODE128';
     const barHeight = size === 'checkout' ? (fullScreen ? 170 : 148) : 64;
     const barWidth = size === 'checkout' ? 3.2 : 1.7;
+    const strictFormatValid = BarcodeService.canEncodeStrictFormat(cleanValue, format);
 
     try {
-      setFallbackNote(null);
       setBwipSvg(null);
-      JsBarcode(svgEl, cleanValue, {
-        format: targetJsFormat,
-        lineColor: '#000000',
-        background: '#FFFFFF',
-        width: barWidth,
-        height: barHeight,
-        displayValue: false,
-        margin: 16,
-      });
+      if (!strictFormatValid && targetJsFormat !== 'CODE128') {
+        JsBarcode(svgEl, cleanValue, {
+          format: 'CODE128',
+          lineColor: '#000000',
+          background: '#FFFFFF',
+          width: barWidth,
+          height: barHeight,
+          displayValue: false,
+          margin: 16,
+        });
+        setFallbackNote('Encodé en Code 128');
+      } else {
+        setFallbackNote(null);
+        JsBarcode(svgEl, cleanValue, {
+          format: targetJsFormat,
+          lineColor: '#000000',
+          background: '#FFFFFF',
+          width: barWidth,
+          height: barHeight,
+          displayValue: false,
+          margin: 16,
+        });
+      }
     } catch {
       try {
         JsBarcode(svgEl, cleanValue, {
