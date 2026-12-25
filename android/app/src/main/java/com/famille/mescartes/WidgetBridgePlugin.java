@@ -32,15 +32,4 @@ public class WidgetBridgePlugin extends Plugin {
 
         call.resolve();
     }
-
-    @PluginMethod
-    public void triggerChristmasPreviewNotification(PluginCall call) {
-        boolean sent = ChristmasNotificationReceiver.showNotificationNow(getContext());
-        JSObject res = new JSObject();
-        res.put("sent", sent);
-        if (!sent) {
-            res.put("reason", "permission");
-        }
-        call.resolve(res);
-    }
 }

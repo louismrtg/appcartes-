@@ -1,11 +1,13 @@
 package com.famille.mescartes;
 
-import android.Manifest;
-import android.content.SharedPreferences;
-import android.content.pm.PackageManager;
-import android.os.Build;
+import android.graphics.Color;
 import android.os.Bundle;
-import androidx.core.app.ActivityCompat;
+import android.view.View;
+import android.webkit.WebSettings;
+import android.webkit.WebView;
+import androidx.core.graphics.Insets;
+import androidx.core.view.ViewCompat;
+import androidx.core.view.WindowInsetsCompat;
 import com.getcapacitor.BridgeActivity;
 
 public class MainActivity extends BridgeActivity {
@@ -16,20 +18,25 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(WalletLauncherPlugin.class);
         super.onCreate(savedInstanceState);
 
-        ChristmasAlarmScheduler.scheduleIfNeeded(this);
+        View content = findViewById(android.R.id.content);
+        if (content != null) {
+            content.setBackgroundColor(Color.parseColor("#111113"));
+            ViewCompat.setOnApplyWindowInsetsListener(content, (v, windowInsets) -> {
+                Insets bars = windowInsets.getInsets(
+                    WindowInsetsCompat.Type.systemBars() | WindowInsetsCompat.Type.displayCutout()
+                );
+                v.setPadding(bars.left, bars.top, bars.right, bars.bottom);
+                return WindowInsetsCompat.CONSUMED;
+            });
+            ViewCompat.requestApplyInsets(content);
+        }
 
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            if (checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)
-                != PackageManager.PERMISSION_GRANTED) {
-                SharedPreferences prefs = getSharedPreferences("mescartes_native_prefs", MODE_PRIVATE);
-                if (!prefs.getBoolean("notif_prompted_v25", false)) {
-                    prefs.edit().putBoolean("notif_prompted_v25", true).apply();
-                    ActivityCompat.requestPermissions(
-                        this,
-                        new String[] { Manifest.permission.POST_NOTIFICATIONS },
-                        1025
-                    );
-                }
+        if (getBridge() != null && getBridge().getWebView() != null) {
+            WebView webView = getBridge().getWebView();
+            WebSettings settings = webView.getSettings();
+            String ua = settings.getUserAgentString();
+            if (ua != null && !ua.contains("MesCartesInsets/1")) {
+                settings.setUserAgentString(ua + " MesCartesInsets/1");
             }
         }
     }

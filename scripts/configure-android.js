@@ -182,8 +182,6 @@ function patchManifest() {
     '<uses-permission android:name="android.permission.USE_FINGERPRINT" />',
     '<uses-permission android:name="android.permission.WAKE_LOCK" />',
     '<uses-permission android:name="android.permission.VIBRATE" />',
-    '<uses-permission android:name="android.permission.POST_NOTIFICATIONS" />',
-    '<uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />',
     '<uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />',
     '<uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />',
     '<uses-feature android:name="android.hardware.location.gps" android:required="false" />',
@@ -197,6 +195,22 @@ function patchManifest() {
   );
   manifest = manifest.replace(
     /\s*<receiver[\s\S]*?InstallResultReceiver[\s\S]*?(?:\/>|<\/receiver>)/g,
+    ''
+  );
+  manifest = manifest.replace(
+    /\s*<uses-permission\s+android:name="android\.permission\.POST_NOTIFICATIONS"\s*\/>/g,
+    ''
+  );
+  manifest = manifest.replace(
+    /\s*<uses-permission\s+android:name="android\.permission\.RECEIVE_BOOT_COMPLETED"\s*\/>/g,
+    ''
+  );
+  manifest = manifest.replace(
+    /\s*<data\s+android:scheme="mescartes"\s+android:host="christmas"\s*\/>/g,
+    ''
+  );
+  manifest = manifest.replace(
+    /\s*<receiver[\s\S]*?(?:ChristmasNotificationReceiver|ChristmasBootReceiver)[\s\S]*?(?:\/>|<\/receiver>)/g,
     ''
   );
   manifest = manifest.replace(/\s*<!--[\s\S]*?-->/g, '');
@@ -241,15 +255,9 @@ function patchManifest() {
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="mescartes" android:host="card" />
-                <data android:scheme="mescartes" android:host="christmas" />
             </intent-filter>`;
 
     manifest = manifest.replace('</activity>', `${deepLinkFilter}\n        </activity>`);
-  } else if (!manifest.includes('android:host="christmas"')) {
-    manifest = manifest.replace(
-      '<data android:scheme="mescartes" android:host="card" />',
-      '<data android:scheme="mescartes" android:host="card" />\n                <data android:scheme="mescartes" android:host="christmas" />'
-    );
   }
 
   manifest = manifest.replace(
@@ -322,23 +330,6 @@ function patchManifest() {
             </intent-filter>
         </service>`;
     manifest = manifest.replace('</application>', `${tileServiceBlock}\n    </application>`);
-  }
-
-  if (!manifest.includes('ChristmasNotificationReceiver')) {
-    const christmasReceiversBlock = `
-        <receiver
-            android:name=".ChristmasNotificationReceiver"
-            android:exported="false" />
-
-        <receiver
-            android:name=".ChristmasBootReceiver"
-            android:exported="true">
-            <intent-filter>
-                <action android:name="android.intent.action.BOOT_COMPLETED" />
-                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
-            </intent-filter>
-        </receiver>`;
-    manifest = manifest.replace('</application>', `${christmasReceiversBlock}\n    </application>`);
   }
 
   fs.writeFileSync(MANIFEST_PATH, manifest, 'utf8');
@@ -1950,23 +1941,15 @@ public class WidgetBridgePlugin extends Plugin {
 
         call.resolve();
     }
-
-    @PluginMethod
-    public void triggerChristmasPreviewNotification(PluginCall call) {
-        boolean sent = ChristmasNotificationReceiver.showNotificationNow(getContext());
-        JSObject res = new JSObject();
-        res.put("sent", sent);
-        if (!sent) {
-            res.put("reason", "permission");
-        }
-        call.resolve(res);
-    }
 }
 `,
     'utf8'
   );
 
   removeIfExists(path.join(javaDir, 'InstallResultReceiver.java'));
+  removeIfExists(path.join(javaDir, 'ChristmasAlarmScheduler.java'));
+  removeIfExists(path.join(javaDir, 'ChristmasNotificationReceiver.java'));
+  removeIfExists(path.join(javaDir, 'ChristmasBootReceiver.java'));
 
   fs.writeFileSync(
     path.join(javaDir, 'ApkUpdaterPlugin.java'),
@@ -2335,190 +2318,17 @@ public class WalletLauncherPlugin extends Plugin {
   );
 
   fs.writeFileSync(
-    path.join(javaDir, 'ChristmasAlarmScheduler.java'),
-    `package com.famille.mescartes;
-
-import android.app.AlarmManager;
-import android.app.PendingIntent;
-import android.content.Context;
-import android.content.Intent;
-import java.util.Calendar;
-
-public class ChristmasAlarmScheduler {
-
-    private static final int REQUEST_CODE = 2512;
-
-    public static void scheduleIfNeeded(Context context) {
-        scheduleNext(context, false);
-    }
-
-    public static void scheduleForNextYear(Context context) {
-        scheduleNext(context, true);
-    }
-
-    private static void scheduleNext(Context context, boolean forceNextYear) {
-        try {
-            AlarmManager alarmManager = (AlarmManager) context.getSystemService(Context.ALARM_SERVICE);
-            if (alarmManager == null) return;
-
-            Calendar now = Calendar.getInstance();
-            Calendar target = Calendar.getInstance();
-            target.set(Calendar.MONTH, Calendar.DECEMBER);
-            target.set(Calendar.DAY_OF_MONTH, 25);
-            target.set(Calendar.HOUR_OF_DAY, 9);
-            target.set(Calendar.MINUTE, 0);
-            target.set(Calendar.SECOND, 0);
-            target.set(Calendar.MILLISECOND, 0);
-
-            if (forceNextYear || !target.after(now)) {
-                target.add(Calendar.YEAR, 1);
-            }
-
-            Intent intent = new Intent(context, ChristmasNotificationReceiver.class);
-            PendingIntent pendingIntent = PendingIntent.getBroadcast(
-                context,
-                REQUEST_CODE,
-                intent,
-                PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
-            );
-
-            alarmManager.setAndAllowWhileIdle(
-                AlarmManager.RTC_WAKEUP,
-                target.getTimeInMillis(),
-                pendingIntent
-            );
-        } catch (Exception ignored) {
-        }
-    }
-}
-`,
-    'utf8'
-  );
-
-  fs.writeFileSync(
-    path.join(javaDir, 'ChristmasNotificationReceiver.java'),
-    `package com.famille.mescartes;
-
-import android.Manifest;
-import android.app.NotificationChannel;
-import android.app.NotificationManager;
-import android.app.PendingIntent;
-import android.content.BroadcastReceiver;
-import android.content.Context;
-import android.content.Intent;
-import android.content.pm.PackageManager;
-import android.net.Uri;
-import android.os.Build;
-import androidx.core.app.NotificationCompat;
-
-public class ChristmasNotificationReceiver extends BroadcastReceiver {
-
-    private static final String CHANNEL_ID = "christmas_gift";
-    private static final int NOTIFICATION_ID = 251209;
-
-    @Override
-    public void onReceive(Context context, Intent intent) {
-        try {
-            if (!ChristmasNotificationReceiver.showNotificationNow(context)) {
-                ChristmasAlarmScheduler.scheduleForNextYear(context);
-                return;
-            }
-        } finally {
-            ChristmasAlarmScheduler.scheduleForNextYear(context);
-        }
-    }
-
-    public static boolean showNotificationNow(Context context) {
-        NotificationManager nm = (NotificationManager) context.getSystemService(Context.NOTIFICATION_SERVICE);
-        if (nm == null) return false;
-
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            NotificationChannel channel = new NotificationChannel(
-                CHANNEL_ID,
-                "Message de Noël",
-                NotificationManager.IMPORTANCE_DEFAULT
-            );
-            channel.setDescription("Notification spéciale du 25 décembre");
-            nm.createNotificationChannel(channel);
-        }
-
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
-            && context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)
-                != PackageManager.PERMISSION_GRANTED) {
-            return false;
-        }
-
-        Intent openIntent = new Intent(
-            Intent.ACTION_VIEW,
-            Uri.parse("mescartes://christmas"),
-            context,
-            MainActivity.class
-        );
-        openIntent.addFlags(
-            Intent.FLAG_ACTIVITY_NEW_TASK
-            | Intent.FLAG_ACTIVITY_CLEAR_TOP
-            | Intent.FLAG_ACTIVITY_SINGLE_TOP
-        );
-        PendingIntent contentIntent = PendingIntent.getActivity(
-            context,
-            NOTIFICATION_ID,
-            openIntent,
-            PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
-        );
-
-        NotificationCompat.Builder builder = new NotificationCompat.Builder(context, CHANNEL_ID)
-            .setSmallIcon(R.drawable.ic_qs_tile_cards)
-            .setContentTitle("Joyeux Noël Papa")
-            .setContentText("Un petit mot de Louis t'attend.")
-            .setStyle(new NotificationCompat.BigTextStyle().bigText(
-                "Un petit mot de Louis t'attend. Appuie ici pour l'ouvrir."
-            ))
-            .setPriority(NotificationCompat.PRIORITY_DEFAULT)
-            .setAutoCancel(true)
-            .setContentIntent(contentIntent);
-
-        nm.notify(NOTIFICATION_ID, builder.build());
-        return true;
-    }
-}
-`,
-    'utf8'
-  );
-
-  fs.writeFileSync(
-    path.join(javaDir, 'ChristmasBootReceiver.java'),
-    `package com.famille.mescartes;
-
-import android.content.BroadcastReceiver;
-import android.content.Context;
-import android.content.Intent;
-
-public class ChristmasBootReceiver extends BroadcastReceiver {
-
-    @Override
-    public void onReceive(Context context, Intent intent) {
-        if (intent == null) return;
-        String action = intent.getAction();
-        if (Intent.ACTION_BOOT_COMPLETED.equals(action)
-            || Intent.ACTION_MY_PACKAGE_REPLACED.equals(action)) {
-            ChristmasAlarmScheduler.scheduleIfNeeded(context);
-        }
-    }
-}
-`,
-    'utf8'
-  );
-
-  fs.writeFileSync(
     path.join(javaDir, 'MainActivity.java'),
     `package com.famille.mescartes;
 
-import android.Manifest;
-import android.content.SharedPreferences;
-import android.content.pm.PackageManager;
-import android.os.Build;
+import android.graphics.Color;
 import android.os.Bundle;
-import androidx.core.app.ActivityCompat;
+import android.view.View;
+import android.webkit.WebSettings;
+import android.webkit.WebView;
+import androidx.core.graphics.Insets;
+import androidx.core.view.ViewCompat;
+import androidx.core.view.WindowInsetsCompat;
 import com.getcapacitor.BridgeActivity;
 
 public class MainActivity extends BridgeActivity {
@@ -2529,20 +2339,25 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(WalletLauncherPlugin.class);
         super.onCreate(savedInstanceState);
 
-        ChristmasAlarmScheduler.scheduleIfNeeded(this);
+        View content = findViewById(android.R.id.content);
+        if (content != null) {
+            content.setBackgroundColor(Color.parseColor("#111113"));
+            ViewCompat.setOnApplyWindowInsetsListener(content, (v, windowInsets) -> {
+                Insets bars = windowInsets.getInsets(
+                    WindowInsetsCompat.Type.systemBars() | WindowInsetsCompat.Type.displayCutout()
+                );
+                v.setPadding(bars.left, bars.top, bars.right, bars.bottom);
+                return WindowInsetsCompat.CONSUMED;
+            });
+            ViewCompat.requestApplyInsets(content);
+        }
 
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            if (checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)
-                != PackageManager.PERMISSION_GRANTED) {
-                SharedPreferences prefs = getSharedPreferences("mescartes_native_prefs", MODE_PRIVATE);
-                if (!prefs.getBoolean("notif_prompted_v25", false)) {
-                    prefs.edit().putBoolean("notif_prompted_v25", true).apply();
-                    ActivityCompat.requestPermissions(
-                        this,
-                        new String[] { Manifest.permission.POST_NOTIFICATIONS },
-                        1025
-                    );
-                }
+        if (getBridge() != null && getBridge().getWebView() != null) {
+            WebView webView = getBridge().getWebView();
+            WebSettings settings = webView.getSettings();
+            String ua = settings.getUserAgentString();
+            if (ua != null && !ua.contains("MesCartesInsets/1")) {
+                settings.setUserAgentString(ua + " MesCartesInsets/1");
             }
         }
     }

@@ -41,7 +41,6 @@ import { getAccent } from './utils/accentTheme';
 import { LoyaltyCardItem } from './components/LoyaltyCardItem';
 import { BrandLogo } from './components/BrandLogo';
 import { FolderIcon } from './components/FolderIcon';
-import { ChristmasGiftBanner } from './components/ChristmasGiftBanner';
 import { NavigationDrawer } from './components/NavigationDrawer';
 
 const CardCheckoutModal = lazy(() =>
@@ -118,16 +117,6 @@ export function App() {
   const [availableUpdate, setAvailableUpdate] = useState<AvailableUpdate | null>(null);
   const [nearbyMatches, setNearbyMatches] = useState<NearbyStoreMatch[]>([]);
   const [dismissedNearbyIds, setDismissedNearbyIds] = useState<string[]>([]);
-  const [previewChristmas, setPreviewChristmas] = useState<boolean>(() => {
-    if (typeof window === 'undefined') return false;
-    const params = new URLSearchParams(window.location.search);
-    return params.get('previewChristmas') === '1' || params.get('openChristmas') === '1';
-  });
-  const [christmasModalForced, setChristmasModalForced] = useState<boolean>(() => {
-    if (typeof window === 'undefined') return false;
-    const params = new URLSearchParams(window.location.search);
-    return params.get('previewChristmas') === '1' || params.get('openChristmas') === '1';
-  });
 
   const backgroundTimestampRef = useRef<number | null>(null);
   const lastStoreDetectRef = useRef<number>(0);
@@ -137,10 +126,9 @@ export function App() {
   const appLockedRef = useRef<boolean>(false);
   const addModalBackRef = useRef<(() => boolean) | null>(null);
   const checkoutBackRef = useRef<(() => boolean) | null>(null);
-  const christmasBackRef = useRef<(() => boolean) | null>(null);
 
   activeUiBusyRef.current = Boolean(
-    checkoutCard || addModalOpen || settingsModalOpen || christmasModalForced
+    checkoutCard || addModalOpen || settingsModalOpen
   );
   appLockedRef.current = appLocked;
 
@@ -295,9 +283,6 @@ export function App() {
       setPendingPrivateFolderId(null);
       return;
     }
-    if (christmasBackRef.current && christmasBackRef.current()) {
-      return;
-    }
     if (checkoutCard) {
       if (checkoutBackRef.current && checkoutBackRef.current()) {
         return;
@@ -393,22 +378,12 @@ export function App() {
 
   useEffect(() => {
     if (loading) return;
-    return WidgetService.subscribeDeepLinks(
-      (cardId) => {
-        const target = cards.find((c) => c.id === cardId);
-        if (target) {
-          setCheckoutCard(target);
-        }
-      },
-      () => {
-        setSettingsModalOpen(false);
-        setDrawerOpen(false);
-        setAddModalOpen(false);
-        setCheckoutCard(null);
-        setPreviewChristmas(true);
-        setChristmasModalForced(true);
+    return WidgetService.subscribeDeepLinks((cardId) => {
+      const target = cards.find((c) => c.id === cardId);
+      if (target) {
+        setCheckoutCard(target);
       }
-    );
+    });
   }, [loading, cards]);
 
   useEffect(() => {
@@ -1149,26 +1124,6 @@ export function App() {
               </div>
             );
           })()}
-
-        <ChristmasGiftBanner
-          accentColor={settings.accentColor}
-          forcePreview={previewChristmas}
-          forceOpenModal={christmasModalForced}
-          hideInlineBanner={selectionMode || searchQuery.trim().length > 0 || activeFilter !== 'all'}
-          onClosePreview={() => {
-            setPreviewChristmas(false);
-            setChristmasModalForced(false);
-          }}
-          onModalClosed={() => {
-            setChristmasModalForced(false);
-            if (previewChristmas && (selectionMode || searchQuery.trim().length > 0 || activeFilter !== 'all')) {
-              setPreviewChristmas(false);
-            }
-          }}
-          registerBackHandler={(fn) => {
-            christmasBackRef.current = fn;
-          }}
-        />
 
         {expiringSoonCards.length > 0 && !selectionMode && !searchQuery.trim() && (
           <button

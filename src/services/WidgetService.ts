@@ -7,7 +7,6 @@ const WIDGET_PAYLOAD_KEY = 'mescartes_widget_payload';
 
 interface WidgetBridgePlugin {
   refreshWidgets(): Promise<void>;
-  triggerChristmasPreviewNotification(): Promise<{ sent: boolean; reason?: string }>;
 }
 
 const WidgetBridge = registerPlugin<WidgetBridgePlugin>('WidgetBridge');
@@ -19,7 +18,6 @@ class WidgetServiceImpl {
       .sort((a, b) => a.widgetOrder - b.widgetOrder || b.usageCount - a.usageCount)
       .slice(0, 6);
 
-    // Carte principale pour les Widgets Direct / Mini
     const mainCard =
       cards.find((c) => c.isMainWidgetCard) ||
       pinned[0] ||
@@ -73,32 +71,10 @@ class WidgetServiceImpl {
     return payload;
   }
 
-  async triggerChristmasNotificationPreview(): Promise<{ sent: boolean; reason?: string }> {
-    if (!Capacitor.isNativePlatform()) {
-      return { sent: false, reason: 'web' };
-    }
-    try {
-      return await WidgetBridge.triggerChristmasPreviewNotification();
-    } catch {
-      return { sent: false, reason: 'unavailable' };
-    }
-  }
-
-  /**
-   * Écoute les liens profonds mescartes://card/<id> et mescartes://christmas
-   * envoyés par les Widgets Android Motorola ou la notification de Noël.
-   */
-  subscribeDeepLinks(
-    onOpenCardId: (cardId: string) => void,
-    onOpenChristmas?: () => void
-  ): () => void {
+  subscribeDeepLinks(onOpenCardId: (cardId: string) => void): () => void {
     const parseUrlAndDispatch = (url: string) => {
       try {
         if (!url) return;
-        if (/^mescartes:\/\/christmas\b/i.test(url)) {
-          onOpenChristmas?.();
-          return;
-        }
         const pathMatch = url.match(/^mescartes:\/\/card\/([^/?#]+)/i);
         if (pathMatch?.[1]) {
           onOpenCardId(decodeURIComponent(pathMatch[1]));
@@ -110,10 +86,6 @@ class WidgetServiceImpl {
           onOpenCardId(queryId);
         }
       } catch {
-        if (/mescartes:\/\/christmas\b/i.test(url)) {
-          onOpenChristmas?.();
-          return;
-        }
         const match = url.match(/mescartes:\/\/card\/([^/?#]+)|[?&]id=([^&]+)/i);
         const found = match?.[1] || match?.[2];
         if (found) {
@@ -127,9 +99,6 @@ class WidgetServiceImpl {
       const cardId = params.get('card') || params.get('id');
       if (cardId) {
         setTimeout(() => onOpenCardId(cardId), 120);
-      }
-      if (params.get('openChristmas') === '1') {
-        setTimeout(() => onOpenChristmas?.(), 80);
       }
     }
 

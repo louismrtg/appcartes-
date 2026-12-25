@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { Capacitor } from '@capacitor/core';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
   Check,
@@ -199,15 +200,20 @@ export const CardCheckoutModal: React.FC<CardCheckoutModalProps> = ({
     ? new Date(`${card.expiryDate}T12:00:00`).toLocaleDateString('fr-FR')
     : null;
 
+  const needsAndroidInsetFallback =
+    Capacitor.isNativePlatform() &&
+    typeof navigator !== 'undefined' &&
+    !navigator.userAgent.includes('MesCartesInsets/1');
+
   return (
     <motion.div
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
       exit={{ opacity: 0 }}
       transition={{ duration: 0.16 }}
-      className={`fixed inset-0 z-50 flex flex-col justify-between overflow-hidden safe-top safe-bottom ${
-        immersive ? '' : 'card-grain'
-      }`}
+      className={`fixed inset-0 z-50 flex flex-col justify-between overflow-hidden checkout-safe ${
+        needsAndroidInsetFallback ? 'checkout-android-fallback' : ''
+      } ${immersive ? '' : 'card-grain'}`}
       style={{
         background: immersive
           ? '#FFFFFF'
@@ -311,7 +317,11 @@ export const CardCheckoutModal: React.FC<CardCheckoutModalProps> = ({
         <button
           type="button"
           onClick={() => setImmersive(false)}
-          className="absolute top-3 right-3 z-20 px-3 py-2 rounded-full bg-slate-900/10 hover:bg-slate-900/20 text-slate-800 text-xs font-bold inline-flex items-center gap-1.5"
+          style={{
+            top: 'calc(var(--checkout-top, 16px) + 8px)',
+            right: 'calc(var(--checkout-right, 0px) + 12px)',
+          }}
+          className="absolute z-20 px-3 py-2 rounded-full bg-slate-900/10 hover:bg-slate-900/20 text-slate-800 text-xs font-bold inline-flex items-center gap-1.5"
         >
           <Minimize2 className="w-3.5 h-3.5" strokeWidth={2} />
           Réduire
