@@ -194,7 +194,11 @@ function patchManifest() {
     ''
   );
   manifest = manifest.replace(
-    /\s*<receiver[\s\S]*?InstallResultReceiver[\s\S]*?(?:\/>|<\/receiver>)/g,
+    /\s*<receiver\b[^>]*?(?:ChristmasNotificationReceiver|ChristmasBootReceiver|InstallResultReceiver)[^>]*?\/>/g,
+    ''
+  );
+  manifest = manifest.replace(
+    /\s*<receiver\b[^>]*?(?:ChristmasNotificationReceiver|ChristmasBootReceiver|InstallResultReceiver)[\s\S]*?<\/receiver>/g,
     ''
   );
   manifest = manifest.replace(
@@ -207,10 +211,6 @@ function patchManifest() {
   );
   manifest = manifest.replace(
     /\s*<data\s+android:scheme="mescartes"\s+android:host="christmas"\s*\/>/g,
-    ''
-  );
-  manifest = manifest.replace(
-    /\s*<receiver[\s\S]*?(?:ChristmasNotificationReceiver|ChristmasBootReceiver)[\s\S]*?(?:\/>|<\/receiver>)/g,
     ''
   );
   manifest = manifest.replace(/\s*<!--[\s\S]*?-->/g, '');
